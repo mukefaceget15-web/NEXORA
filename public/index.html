@@ -578,6 +578,72 @@ input{background:#0c0c0c;border:1px solid #2a2a2a;border-radius:12px;font-family
 #gate{background:#070707}
 .toast{background:#111;border:1px solid #3d3018;border-radius:14px;font-family:'DM Sans',sans-serif}
 
+
+/* New mining core — no logo */
+.stage{
+  height:220px !important;
+  margin:4px 0 14px !important;
+  display:grid;place-items:center;
+  position:relative;
+  background:
+    radial-gradient(circle at 50% 50%, #2a1c0a99 0%, transparent 55%),
+    radial-gradient(circle at 50% 100%, #0a0a0a, transparent 40%);
+  border-radius:24px;
+  border:1px solid #1a1a1a;
+  overflow:hidden;
+}
+.stage>svg.scene{display:none !important}
+.orbits{position:absolute;inset:0;pointer-events:none}
+.orbits i{
+  position:absolute;left:50%;top:50%;border-radius:50%;border:1px solid #e8b44718;
+  transform:translate(-50%,-50%);
+}
+.orbits .o1{width:200px;height:200px}
+.orbits .o2{width:240px;height:240px;border-color:#e8b44710}
+.orbits .o3{width:280px;height:280px;border-color:#ffffff06}
+.reactor{
+  position:relative !important;
+  left:auto !important;top:auto !important;
+  width:150px !important;height:150px !important;
+  transform:none !important;
+  display:grid;place-items:center;
+}
+.reactor .ring-svg{
+  position:absolute;inset:0;width:100%;height:100%;
+}
+.reactor .r1{transform-origin:100px 100px;animation:spin 14s linear infinite}
+.reactor .r2{transform-origin:100px 100px;animation:spin 9s linear infinite reverse}
+.reactor.off .r1,.reactor.off .r2{animation-play-state:paused;opacity:.25}
+.core-face{
+  position:relative;z-index:2;
+  width:88px;height:88px;border-radius:50%;
+  display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 30%,#3d2a10,#120e06 70%);
+  border:2px solid #e8b44766;
+  box-shadow:0 0 28px #e8b44744, inset 0 0 20px #0008;
+}
+.reactor:not(.off) .core-face{
+  border-color:#f3cc6a;
+  box-shadow:0 0 40px #e8b44788, inset 0 0 20px #0006;
+  animation:corepulse 2.6s ease-in-out infinite;
+}
+@keyframes corepulse{
+  50%{box-shadow:0 0 56px #e8b447cc, inset 0 0 20px #0006;transform:scale(1.04)}
+}
+.reactor img{display:none !important}
+.reactor svg.doub{display:none !important}
+.lock{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-size:26px;z-index:3;display:none;filter:drop-shadow(0 4px 8px #000);
+}
+.reactor.off ~ .lock{display:block}
+.reactor:not(.off) ~ .lock{display:none}
+
+/* Balance card tighter */
+.bank .big{font-size:36px}
+.pair{gap:8px}
+.mined{margin-top:10px}
+
 </style>
 </head>
 <body>
@@ -620,21 +686,18 @@ input{background:#0c0c0c;border:1px solid #2a2a2a;border-radius:12px;font-family
     </div>
 
     <div class="stage">
-      <svg class="scene" viewBox="0 0 360 340" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#081a22"/><stop offset=".75" stop-color="#8a4a2a"/><stop offset="1" stop-color="#e0923c"/></linearGradient></defs><rect width="360" height="265" fill="url(#sky)"/><path d="M262 232h72l-12 24h-48zM296 232v-70M293 170q-30 22-27 52h27zM300 176q30 18 28 46h-28z" fill="#071218" stroke="#071218" stroke-width="3"/><path d="M296 162h20l-6 6 6 6h-20z" fill="#a8322a"/><path d="M0 255q30-12 60 0t60 0 60 0 60 0 60 0 60 0v85H0z" fill="#12404d"/><path d="M0 285q30-12 60 0t60 0 60 0 60 0 60 0 60 0v55H0z" fill="#081a22"/></svg>
+      <div class="orbits" aria-hidden="true">
+        <i class="o1"></i><i class="o2"></i><i class="o3"></i>
+      </div>
       <div class="reactor off" id="core">
-        <img src="logo.png" alt="" style="position:absolute;inset:52px;width:116px;height:116px;object-fit:contain;border-radius:50%;z-index:2">
-        <svg viewBox="0 0 252 252" fill="none">
-          <circle cx="126" cy="126" r="118" stroke="#6b5430" stroke-width="1.5"/>
-          <g class="r1"><circle cx="126" cy="126" r="114" stroke="url(#cg)" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/></g>
-          <g class="r2"><circle cx="126" cy="126" r="96" stroke="url(#cg)" stroke-width="6" stroke-dasharray="80 30 18 30" stroke-linecap="round"/></g>
-          <g class="r3">
-            <polygon points="126,20 216,72 216,180 126,232 36,180 36,72" stroke="#f3cc6a" stroke-opacity=".55" stroke-width="1.5"/>
-            <circle cx="126" cy="20" r="5" fill="#f3cc6a"/>
-            <circle cx="36" cy="180" r="4" fill="#e8b447"/>
-            <circle cx="216" cy="180" r="4" fill="#5fd0a0"/>
-          </g>
+        <svg class="ring-svg" viewBox="0 0 200 200" fill="none">
+          <circle cx="100" cy="100" r="92" stroke="#3d3018" stroke-width="1.5"/>
+          <g class="r1"><circle cx="100" cy="100" r="88" stroke="#e8b447" stroke-width="2.5" stroke-dasharray="4 12" stroke-linecap="round" opacity=".7"/></g>
+          <g class="r2"><circle cx="100" cy="100" r="72" stroke="#f3cc6a" stroke-width="4" stroke-dasharray="60 24 12 24" stroke-linecap="round" opacity=".85"/></g>
         </svg>
-        <svg class="doub" viewBox="0 0 64 64"><use href="#coin"/></svg>
+        <div class="core-face">
+          <svg viewBox="0 0 64 64" width="72" height="72"><use href="#coin"/></svg>
+        </div>
       </div>
       <div class="lock">🔒</div>
     </div>
