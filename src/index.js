@@ -33,17 +33,18 @@ export default {
     try {
       await upsertTelegramUser(env.DB, tg, auth.startParam);
       if (p === "/api/me" && m === "GET") return json(await state(env, id, C));
-      if (p === "/api/wallet/link" && m === "POST") return walletLink(request, env, id);
-      if (p === "/api/pay/create" && m === "POST") return payCreate(env, id);
-      if (p === "/api/pay/verify" && m === "POST") return payVerify(env, id, C);
-      if (p === "/api/boost" && m === "POST") return boost(request, env, id, C);
-      if (p === "/api/task/ad/start" && m === "POST") return adStart(env, id, C);
-      if (p === "/api/task/ad/claim" && m === "POST") return adClaim(env, id, C);
-      if (p === "/api/task/channel" && m === "POST") return channelClaim(request, env, id, C);
-      if (p === "/api/withdraw" && m === "POST") return withdraw(request, env, id, C);
-      if (p === "/api/checkin" && m === "POST") return checkin(env, id, C);
+      if (p === "/api/wallet/link" && m === "POST") return await walletLink(request, env, id);
+      if (p === "/api/pay/create" && m === "POST") return await payCreate(env, id, C);
+      if (p === "/api/pay/verify" && m === "POST") return await payVerify(env, id, C);
+      if (p === "/api/boost" && m === "POST") return await boost(request, env, id, C);
+      if (p === "/api/task/ad/start" && m === "POST") return await adStart(env, id, C);
+      if (p === "/api/task/ad/claim" && m === "POST") return await adClaim(env, id, C);
+      if (p === "/api/task/channel" && m === "POST") return await channelClaim(request, env, id, C);
+      if (p === "/api/withdraw" && m === "POST") return await withdraw(request, env, id, C);
+      if (p === "/api/checkin" && m === "POST") return await checkin(env, id, C);
       return json({ error: "Not found" }, 404);
     } catch (e) {
+      console.error(p, e);
       return json({ error: "Server error" }, 500);
     }
   }
@@ -58,14 +59,12 @@ function liveBalance(u, C) {
   return bal + Math.max(0, now() - last) * rateOf(u, C) / 86400;
 }
 // Move accrued mining into the stored balance. Call before any balance change.
+// A single UPDATE, so parallel requests cannot credit the same seconds twice.
 async function checkpoint(env, id, C) {
-  const u = await getUser(env.DB, id);
-  if (u.mining_started_at) {
-    const add = liveBalance(u, C) - (u.balance_nex || 0);
-    await env.DB.prepare("UPDATE users SET balance_nex = balance_nex + ?, total_mined_nex = COALESCE(total_mined_nex,0) + ?, last_accrual_at = ?, updated_at = ? WHERE telegram_id = ?")
-      .bind(add, add, now(), now(), id).run();
-  }
-  return getUser(env.DB, id);
+  const t = now();
+  const earned = "MAX(0, ?1 - COALESCE(last_accrual_at, mining_started_at)) * (?2 + boost_spent / 1000.0 * ?3) / 86400.0";
+  await env.DB.prepare(`UPDATE users SET balance_nex = balance_nex + ${earned}, total_mined_nex = total_mined_nex + ${earned}, last_accrual_at = MAX(?1, COALESCE(last_accrual_at, 0)), updated_at = ?1 WHERE telegram_id = ?4 AND mining_started_at IS NOT NULL`)
+    .bind(t, C.baseRate, C.boostPer1k, id).run();
 }
 async function state(env, id, C) {
   const u = await getUser(env.DB, id);
@@ -102,13 +101,13 @@ async function walletLink(request, env, id) {
 }
 
 /* ---------- activation payment (0.1 TON, verified on-chain) ---------- */
-async function payCreate(env, id) {
+async function payCreate(env, id, C) {
   const u = await getUser(env.DB, id);
   if (u.mining_started_at) return json({ error: "Already active" }, 409);
-  const old = await env.DB.prepare("SELECT code FROM payments WHERE telegram_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1").bind(id).first();
+  const old = await env.DB.prepare("SELECT id AS code FROM payments WHERE telegram_id = ? AND status = 'pending' AND purpose = 'activation' ORDER BY created_at DESC LIMIT 1").bind(id).first();
   if (old) return json({ code: old.code });
   const code = "nx" + [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(16).padStart(2, "0")).join("");
-  await env.DB.prepare("INSERT INTO payments (code, telegram_id, created_at) VALUES (?, ?, ?)").bind(code, id, now()).run();
+  await env.DB.prepare("INSERT INTO payments (id, telegram_id, asset, amount, recipient, purpose, created_at) VALUES (?, ?, 'TON', ?, ?, 'activation', ?)").bind(code, id, C.payNano, env.PAY_ADDRESS, now()).run();
   return json({ code });
 }
 function commentOf(msg) {
@@ -136,14 +135,14 @@ async function findPayment(env, code, since, C) {
 async function payVerify(env, id, C) {
   const u = await getUser(env.DB, id);
   if (u.mining_started_at) return json({ ok: true, already: true });
-  const pend = await env.DB.prepare("SELECT code, created_at FROM payments WHERE telegram_id = ? AND status = 'pending'").bind(id).all();
+  const pend = await env.DB.prepare("SELECT id AS code, created_at FROM payments WHERE telegram_id = ? AND status = 'pending' AND purpose = 'activation'").bind(id).all();
   for (const row of pend.results || []) {
     const hash = await findPayment(env, row.code, row.created_at, C);
     if (!hash) continue;
-    const claim = await env.DB.prepare("UPDATE payments SET status = 'done', tx_hash = ? WHERE code = ? AND status = 'pending'").bind(hash, row.code).run();
+    const claim = await env.DB.prepare("UPDATE payments SET status = 'done', transaction_hash = ?, confirmed_at = ? WHERE id = ? AND status = 'pending'").bind(hash, now(), row.code).run();
     if (!claim.meta.changes) continue;
-    await env.DB.prepare("UPDATE users SET mining_started_at = ?, last_accrual_at = ?, updated_at = ? WHERE telegram_id = ? AND mining_started_at IS NULL").bind(now(), now(), now(), id).run();
-    if (u.referrer_id) await env.DB.prepare("UPDATE users SET balance_nex = balance_nex + ? WHERE telegram_id = ?").bind(C.refBonus, u.referrer_id).run();
+    const act = await env.DB.prepare("UPDATE users SET mining_started_at = ?, last_accrual_at = ?, updated_at = ? WHERE telegram_id = ? AND mining_started_at IS NULL").bind(now(), now(), now(), id).run();
+    if (act.meta.changes && u.referrer_id) await env.DB.prepare("UPDATE users SET balance_nex = balance_nex + ? WHERE telegram_id = ?").bind(C.refBonus, u.referrer_id).run();
     return json({ ok: true, activated: true });
   }
   return json({ ok: false, error: "Payment not found yet. Wait a minute and try again." }, 404);
