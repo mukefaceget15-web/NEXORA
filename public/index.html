@@ -1210,10 +1210,27 @@ try {
 
 /* activation */
 function commentBoc(t) {
-  const b = new TextEncoder().encode(t);
-  const d = [0, 0, 0, 0, ...b];
-  const c = [0, d.length * 2, ...d];
-  return btoa(String.fromCharCode(0xb5, 0xee, 0x9c, 0x72, 1, 1, 1, 1, 0, c.length, 0, ...c));
+  // Build a minimal BOC with a single cell: 32-bit op=0 + UTF-8 text comment
+  const text = new TextEncoder().encode(String(t));
+  // bits: 32 (op) + text*8
+  const dataBits = 32 + text.length * 8;
+  const dataBytes = Math.ceil(dataBits / 8);
+  const data = new Uint8Array(dataBytes);
+  // op = 0 already zeros; write text after 4 bytes
+  data.set(text, 4);
+  // Cell descriptor: d1 = (level<<5)|(1<<4)|refs  => 0x00 refs, has data
+  // d2 = floor(bits/8)  OR  ceil if incomplete last byte: use 2*ceil(bits/8) if full bytes else 2*floor+1
+  const d1 = 0; // no refs, level 0
+  const d2 = dataBits % 8 === 0 ? (dataBits / 8) * 2 : Math.floor(dataBits / 8) * 2 + 1;
+  const cell = new Uint8Array(2 + data.length);
+  cell[0] = d1; cell[1] = d2; cell.set(data, 2);
+  // BOC header: magic b5ee9c72, flags=0x01 (index absent, has crc? keep simple 0x01 size), size=1 byte cells
+  // Simplified BOC without CRC used by many wallets for comments:
+  const nCells = 1, cellsSize = cell.length;
+  const boc = new Uint8Array(9 + cellsSize);
+  boc.set([0xb5, 0xee, 0x9c, 0x72, 0x01, 0x01, 0x01, 0x01, cellsSize], 0);
+  boc.set(cell, 9);
+  return btoa(String.fromCharCode(...boc));
 }
 async function activate() {
   if (!wallet) {
@@ -1231,11 +1248,13 @@ async function activate() {
       }]
     });
     toast('Checking payment…');
-    for (let i = 0; i < 24; i++) {
-      await sleep(5000);
+    // fast retries first, then slower (up to ~3 min)
+    const waits = [3,3,3,3,4,4,5,5,5,6,6,8,8,10,10,10,12,12,15,15];
+    for (let i = 0; i < waits.length; i++) {
+      await sleep(waits[i] * 1000);
       try {
         const r = await api('/api/pay/verify', {});
-        if (r.ok) {
+        if (r && r.ok) {
           await load();
           toast('Miner activated ⚡');
           confetti();
@@ -1244,7 +1263,7 @@ async function activate() {
         }
       } catch (e) {}
     }
-    toast('Not confirmed yet. Use “verify” in Vault in a minute.');
+    toast('Not confirmed yet. Wait 1 min then press “Already paid — verify”.');
   } catch (e) {
     toast(e.message || 'Payment cancelled');
   }
