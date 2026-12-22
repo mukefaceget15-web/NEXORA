@@ -718,6 +718,55 @@ img.coin.logo-coin, .logo-coin{
   width: 18px !important;
   height: 18px !important;
 }
+
+/* TonConnect dropdown fix */
+#tcRoot, #tcRoot * {
+  box-sizing: border-box;
+}
+#tcRoot {
+  position: relative !important;
+  z-index: 40 !important;
+  width: 100% !important;
+  overflow: visible !important;
+}
+/* parent cards must not clip the menu */
+#v-wallet .card,
+#v-wallet,
+.view.on {
+  overflow: visible !important;
+}
+/* common TC button + dropdown classes across versions */
+#tcRoot button,
+#tcRoot [class*="button"],
+ton-connect-button,
+.ton-connect-button {
+  max-width: 100% !important;
+}
+/* dropdown / actions menu */
+#tcRoot [class*="dropdown"],
+#tcRoot [class*="Dropdown"],
+#tcRoot [class*="menu"],
+#tcRoot [class*="Menu"],
+#tcRoot [class*="actions"],
+#tcRoot [class*="Actions"],
+#tcRoot [class*="list"],
+.tc-drop-menu,
+[class*="tc-"][class*="drop"] {
+  left: 0 !important;
+  right: auto !important;
+  transform: none !important;
+  min-width: 200px !important;
+  max-width: min(280px, 90vw) !important;
+  z-index: 9999 !important;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+  box-shadow: 0 12px 40px #000c !important;
+}
+/* if menu is portaled to body */
+body > [class*="ton-connect"] [class*="dropdown"],
+body > [class*="tc-"][class*="menu"] {
+  z-index: 99999 !important;
+}
 </style>
 </head>
 <body>
@@ -892,7 +941,7 @@ img.coin.logo-coin, .logo-coin{
         <span class="dot" id="k1">1</span>
         <div style="flex:1">
           <b>Connect TON wallet</b>
-          <div id="tcRoot" style="margin-top:10px"></div>
+          <div id="tcRoot" style="margin-top:12px;margin-bottom:8px;position:relative;z-index:50;min-height:48px"></div>
           <p class="tiny mu" id="wAddr" style="margin-top:8px">No wallet connected.</p>
         </div>
       </div>
@@ -1146,8 +1195,18 @@ $('#shBtn').onclick = () => {
 try {
   tc = new TON_CONNECT_UI.TonConnectUI({
     manifestUrl: location.origin + '/tonconnect-manifest.json',
-    buttonRootId: 'tcRoot'
+    buttonRootId: 'tcRoot',
+    uiPreferences: { borderRadius: 'm' },
+    actionsConfiguration: { twaReturnUrl: window.location.href }
   });
+  try {
+    // keep dropdown inside the wallet section visually
+    const root = document.getElementById('tcRoot');
+    if (root) {
+      root.style.position = 'relative';
+      root.style.zIndex = '50';
+    }
+  } catch (e) {}
   tc.onStatusChange(w => {
     wallet = w;
     const a = w && w.account && w.account.address;
