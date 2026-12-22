@@ -155,6 +155,7 @@ h2{font:700 14px var(--hf);margin-bottom:12px}
   transform:translate(-50%,-50%);
 }
 .reactor svg{position:absolute;inset:-16px;width:252px;height:252px}
+.reactor svg.doub{display:none!important}
 .reactor img{
   position:absolute;inset:48px;width:124px;height:124px;
   border-radius:50%;object-fit:cover;
@@ -387,6 +388,7 @@ h2{font:600 13px var(--bf);letter-spacing:.06em;text-transform:uppercase;color:#
 .stage{height:280px}
 .reactor>svg:first-child{opacity:.35}
 .reactor .r3{display:none}
+.reactor svg.doub{display:none!important}
 .reactor img{filter:drop-shadow(0 0 18px #e8b44766)}
 .off img{filter:grayscale(1) brightness(.45)!important}
 nav div{border-radius:18px;box-shadow:0 -8px 28px #000a;background:#121212;border:1px solid #2e2e2e}
@@ -405,6 +407,177 @@ input{background:#1a1a1a;border:1px solid #2e2e2e;border-radius:12px;font-family
 .mu{color:#9a9a9a}
 #gate{background:#0a0a0a}
 .chk .dot.ok,.dot.ok{background:#1a3a28;border-color:#3dd68c;color:#3dd68c}
+
+/* === Pro visual polish === */
+:root{
+  --bg:#070707;--s1:#111;--s2:#181818;--ln:#2a2a2a;
+  --gold:#e8b447;--gold2:#f5d078;--tx:#f3efe6;--mu:#8b8b8b;--g:#3dd68c;
+}
+body{
+  background:
+    radial-gradient(ellipse 100% 60% at 50% -20%,#2a1c0666,transparent 50%),
+    radial-gradient(circle at 80% 60%,#1a120855,transparent 40%),
+    #070707 !important;
+  color:var(--tx);
+  font-family:'DM Sans',system-ui,sans-serif;
+}
+.app{padding:14px 16px calc(110px + env(safe-area-inset-bottom,0));max-width:440px}
+.top{margin-bottom:18px;gap:10px}
+.who b{font-family:'DM Sans',sans-serif;font-weight:700;font-size:14px}
+.who small{font-family:'DM Sans',sans-serif;color:var(--gold);letter-spacing:.12em;font-size:10px}
+.av{
+  width:40px;height:40px;border:1.5px solid var(--gold);
+  box-shadow:0 0 0 3px #e8b44722,0 0 16px #e8b44733;
+}
+.tb{
+  background:#111;border:1px solid #2a2a2a;border-radius:999px;
+  padding:8px 14px;font-weight:700;color:var(--gold2);
+  box-shadow:0 0 20px #e8b44715;
+}
+.card{
+  background:#111;border:1px solid #252525;border-radius:18px;
+  box-shadow:0 8px 24px #0006;
+}
+.bank{
+  background:
+    radial-gradient(ellipse at 90% 0%,#3d2a0a44,transparent 50%),
+    linear-gradient(160deg,#1a1408,#0e0e0e);
+  border:1px solid #3d3018;
+  position:relative;overflow:hidden;
+}
+.bank::after{
+  content:"";position:absolute;right:-20px;top:-20px;width:120px;height:120px;
+  border-radius:50%;border:1px solid #e8b44722;pointer-events:none;
+}
+.bank small{font-family:'DM Sans',sans-serif;letter-spacing:.1em;text-transform:uppercase;font-size:10px;color:#8b8b8b}
+.big{font:400 38px 'Pirata One',serif;color:var(--gold2);letter-spacing:.01em}
+.pair div{background:#0c0c0c;border:1px solid #252525;border-radius:14px}
+.pair b{font:700 16px 'DM Sans',sans-serif}
+.pair span{font-size:11px;color:#8b8b8b}
+.mined{background:#0c0c0c;border:1px solid #252525;border-radius:14px}
+.mined b{font:700 18px 'DM Sans',sans-serif;color:var(--g)}
+
+/* Main stage / core */
+.stage{
+  height:240px;margin:8px -8px 12px;position:relative;
+  background:
+    radial-gradient(circle at 50% 55%,#2a1c0888 0%,transparent 55%),
+    linear-gradient(180deg,transparent 40%,#070707);
+  border-radius:20px;overflow:hidden;
+}
+.stage>svg.scene{opacity:.25;filter:saturate(.6)}
+.reactor{
+  width:160px;height:160px;top:48%;
+}
+.reactor svg.doub{display:none!important}
+.reactor img{
+  inset:28px!important;width:104px!important;height:104px!important;
+  filter:drop-shadow(0 0 24px #e8b44788);
+  animation:none;
+}
+.reactor.on img, .reactor:not(.off) img{animation:glow 2.8s ease-in-out infinite}
+@keyframes glow{50%{filter:drop-shadow(0 0 36px #e8b447cc);transform:scale(1.04)}}
+.reactor .r1{animation:spin 12s linear infinite}
+.reactor .r2{animation:spin 18s linear infinite reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+.reactor.off .r1,.reactor.off .r2{animation-play-state:paused;opacity:.3}
+
+.reactor>svg:first-child{opacity:.4}
+.reactor svg circle[stroke]{stroke:#e8b447}
+.lock{font-size:28px;opacity:.7}
+
+/* status card under core */
+.card .row b{font-family:'DM Sans',sans-serif;font-weight:700;font-size:14px}
+.xp{height:6px;border-radius:99px;background:#1a1a1a;border:0;overflow:hidden;margin:10px 0 6px}
+.xp i, #xp{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#c9922a,#f3cc6a,#3dd68c);box-shadow:0 0 12px #e8b44766}
+.chip{border-radius:8px;font-family:'DM Sans',sans-serif;font-size:11px}
+.chip.y{background:#e8b44718;border-color:#e8b44744;color:var(--gold2)}
+
+.tiles{gap:8px}
+.tile{
+  background:#111;border:1px solid #252525;border-radius:16px;
+  padding:14px 8px;box-shadow:none;
+}
+.tile svg{width:22px;height:22px;margin-bottom:6px;opacity:.9}
+.tile b{font:700 17px 'DM Sans',sans-serif;color:var(--gold2)}
+.tile small{font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#8b8b8b}
+
+.btn{
+  border-radius:14px;font-family:'DM Sans',sans-serif;font-weight:700;font-size:13px;
+  background:linear-gradient(180deg,#f5d078,#c9922a);color:#1a1200;
+  box-shadow:0 3px 0 #7a5213,0 8px 20px #e8b44733;padding:15px;
+}
+.btn.g{background:linear-gradient(180deg,#5ee0a0,#2aa86a);box-shadow:0 3px 0 #1a6b44,0 8px 20px #3dd68c33;color:#041a0e}
+.btn.o{background:#161616;border:1px solid #2a2a2a;color:var(--tx);box-shadow:none}
+.btn.pulse{animation:bp 2s infinite}
+.sm{border-radius:10px;font-family:'DM Sans',sans-serif}
+
+/* Tasks without chest */
+.hero{gap:12px;align-items:center}
+.hero .mark{
+  width:52px;height:52px;border-radius:16px;flex:none;
+  background:linear-gradient(145deg,#2a1c08,#12100a);
+  border:1px solid #3d3018;
+  display:grid;place-items:center;
+  box-shadow:0 0 24px #e8b44722;
+}
+.hero .mark svg{width:26px;height:26px}
+.days{gap:6px}
+.day{
+  background:#0c0c0c;border:1px solid #252525;border-radius:12px;
+  padding:10px 4px;font-family:'DM Sans',sans-serif;
+}
+.day.ok{background:#0c1f18;border-color:#2a5a44}
+.day.now{border-color:#e8b447;box-shadow:0 0 12px #e8b44733}
+.day b{font:700 12px 'DM Sans',sans-serif}
+.tk{border-radius:14px;background:#111;border:1px solid #252525}
+.tk .ico{border-radius:12px}
+
+/* Bottom nav — pro floating bar */
+nav{
+  padding:0 12px calc(12px + env(safe-area-inset-bottom,0));
+}
+nav div{
+  max-width:440px;margin:0 auto;
+  display:grid;grid-template-columns:repeat(4,1fr);
+  align-items:center;
+  background:rgba(14,14,14,.92);
+  backdrop-filter:blur(16px);
+  border:1px solid #2a2a2a;
+  border-radius:20px;
+  padding:6px 4px 8px;
+  box-shadow:0 12px 40px #000c,0 0 0 1px #ffffff06 inset;
+}
+nav button{
+  flex:unset;gap:4px;padding:8px 4px;
+  font-family:'DM Sans',sans-serif;font-size:10px;font-weight:600;
+  color:#666;border-radius:12px;transition:color .15s,background .15s;
+}
+nav button svg{width:22px;height:22px;stroke-width:1.7}
+nav button.on{color:var(--gold2);background:#e8b44712}
+nav button.mid{
+  margin-top:-28px;
+}
+nav button.mid svg{
+  padding:13px;width:24px;height:24px;
+  border-radius:50%;
+  background:linear-gradient(145deg,#f5d078,#c9922a);
+  color:#1a1200;stroke:#1a1200;
+  box-shadow:0 4px 0 #7a5213,0 10px 28px #e8b44755;
+}
+nav button.mid.on{background:transparent}
+nav button.mid.on svg{filter:brightness(1.05)}
+
+h1{font:400 26px 'Pirata One',serif;color:var(--gold2);text-shadow:none}
+h2{font:600 12px 'DM Sans',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8b8b8b}
+.mu{color:#8b8b8b}
+input{background:#0c0c0c;border:1px solid #2a2a2a;border-radius:12px;font-family:'DM Sans',sans-serif}
+.banner{display:none!important}
+.dot{border-radius:50%}
+.dot.ok{background:#0c1f18;border-color:var(--g);color:var(--g)}
+#gate{background:#070707}
+.toast{background:#111;border:1px solid #3d3018;border-radius:14px;font-family:'DM Sans',sans-serif}
+
 </style>
 </head>
 <body>
@@ -427,7 +600,7 @@ input{background:#1a1a1a;border:1px solid #2e2e2e;border-radius:12px;font-family
 <div class="app">
   <div class="top">
     <div class="who">
-      <div class="av" id="topAv">N</div>
+      <div class="av" id="topAv">P</div>
       <div><b id="topName">Miner</b><small id="lvl">LEVEL 1</small></div>
     </div>
     <div class="tb"><svg class="coin"><use href="#coin"/></svg><span id="tbal">0</span></div>
@@ -498,8 +671,12 @@ input{background:#1a1a1a;border:1px solid #2e2e2e;border-radius:12px;font-family
 
   <!-- TASKS -->
   <section class="view" id="v-tasks">
-    <div class="card hero" style="background:linear-gradient(145deg,#1a1508,#12100a);border-color:#3d3018">
-      <svg width="56" height="56"><use href="#chest"/></svg>
+    <div class="card hero" style="background:linear-gradient(145deg,#1a1508,#0e0e0e);border-color:#3d3018">
+      <div class="mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#e8b447" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+        </svg>
+      </div>
       <div>
         <h1 style="margin:0">Tasks</h1>
         <p class="mu tiny" style="margin-top:2px">Earn free PIRATE every day</p>
@@ -642,7 +819,7 @@ input{background:#1a1a1a;border:1px solid #2e2e2e;border-radius:12px;font-family
     <button data-go="tasks"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-5"/></svg>Tasks</button>
     <button data-go="mine" class="mid on"><svg viewBox="0 0 24 24"><path d="M12 2l8 4.5v9L12 22l-8-4.5v-9z"/><circle cx="12" cy="12" r="3"/></svg>Mine</button>
     <button data-go="wallet"><svg viewBox="0 0 24 24"><path d="M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 7l3-3h11M16 14h2"/></svg>Vault</button>
-    <button data-go="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Profile</button>
+    <button data-go="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Crew</button>
   </div>
 </nav>
 
@@ -999,7 +1176,7 @@ function draw() {
   $('#days').innerHTML = ci.rewards.map((r, i) =>
     i < 6
       ? `<div class="day ${i < cyc ? 'ok' : ''} ${!ci.doneToday && i === cyc ? 'now' : ''}"><small>DAY ${i + 1}</small>${COIN}<b>+${r}</b></div>`
-      : `<div class="day last ${i < cyc ? 'ok' : ''} ${!ci.doneToday && i === cyc ? 'now' : ''}"><small>DAY 7 · CHEST</small><svg><use href="#chest"/></svg><b>+${r}</b></div>`
+      : `<div class="day last ${i < cyc ? 'ok' : ''} ${!ci.doneToday && i === cyc ? 'now' : ''}"><small>DAY 7</small><span style="font-size:16px">★</span><b>+${r}</b></div>`
   ).join('');
   $('#streak').textContent = '🔥 ' + ci.streak;
   $('#ciBtn').disabled = ci.doneToday;
