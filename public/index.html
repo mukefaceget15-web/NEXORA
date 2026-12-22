@@ -399,13 +399,13 @@ nav div{border-radius:16px;box-shadow:0 8px 24px #0008}nav button.mid svg{box-sh
   <!-- MINE -->
   <section class="view on" id="v-mine">
     <div class="card bank">
-      <small>Wallet balance (NEX)</small>
+      <small>Wallet balance (PIRATE)</small>
       <div class="big"><svg class="coin"><use href="#coin"/></svg><span id="bal">0.0000</span></div>
       <div class="mined"><span>Mining now</span><b id="mined">0.0000</b></div>
       <div class="eq eqoff" id="eq"><i></i><i></i><i></i><i></i><i></i></div>
       <div class="pair">
-        <div><b id="rate">0</b><span>NEX / day</span></div>
-        <div><b id="hr">0</b><span>NEX / hour</span></div>
+        <div><b id="rate">0</b><span>PIRATE / day</span></div>
+        <div><b id="hr">0</b><span>PIRATE / hour</span></div>
       </div>
     </div>
 
@@ -448,7 +448,7 @@ nav div{border-radius:16px;box-shadow:0 8px 24px #0008}nav button.mid svg{box-sh
       </div>
       <div class="tile">
         <svg viewBox="0 0 24 24" fill="none" stroke="#ffd166" stroke-width="2" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>
-        <b id="sSpd">0</b><small>NEX/day</small>
+        <b id="sSpd">0</b><small>PIRATE/day</small>
       </div>
       <div class="tile">
         <svg viewBox="0 0 24 24" fill="none" stroke="#5fd0a0" stroke-width="2" stroke-linejoin="round"><path d="M12 2l3 7 7 .6-5.3 4.7 1.7 7.2L12 17.8 5.6 21.5l1.7-7.2L2 9.6 9 9z"/></svg>
@@ -496,12 +496,12 @@ nav div{border-radius:16px;box-shadow:0 8px 24px #0008}nav button.mid svg{box-sh
         <path id="arc" d="M20 120a95 95 0 01190 0" fill="none" stroke="url(#cg)" stroke-width="16" stroke-linecap="round" stroke-dasharray="298" stroke-dashoffset="298" style="transition:stroke-dashoffset .8s;filter:drop-shadow(0 0 8px #f3cc6a)"/>
       </svg>
       <div class="big"><span id="bSpd">0</span></div>
-      <p class="mu tiny">NEX / day · every 1,000 NEX adds +<span id="per1k"></span></p>
+      <p class="mu tiny">PIRATE / day · every 1,000 PIRATE adds +<span id="per1k"></span></p>
     </div>
     <div class="tiers" id="tiers"></div>
     <div class="card" style="margin-top:14px">
       <h2>Custom amount</h2>
-      <input type="number" id="bAmt" inputmode="decimal" placeholder="NEX to spend">
+      <input type="number" id="bAmt" inputmode="decimal" placeholder="PIRATE to spend">
       <div class="pv" id="bPv">Pick a pack or type an amount</div>
       <button class="btn" id="bBuy">⚡ BUY BOOST</button>
     </div>
@@ -516,13 +516,13 @@ nav div{border-radius:16px;box-shadow:0 8px 24px #0008}nav button.mid svg{box-sh
         <circle cx="32" cy="32" r="7" fill="url(#cg)"/>
         <path d="M32 14v8M32 42v8M14 32h8M42 32h8" stroke="#e8b447" stroke-width="4" stroke-linecap="round"/>
       </svg>
-      <div><h1 style="margin:0">Treasure</h1><p class="mu tiny">Your NEX is stored safely here.</p></div>
+      <div><h1 style="margin:0">Treasure</h1><p class="mu tiny">Your PIRATE is stored safely here.</p></div>
     </div>
     <div class="card bank">
       <small>TOTAL BALANCE</small>
       <div class="big"><svg class="coin"><use href="#coin"/></svg><span id="wbal">0</span></div>
       <div class="pair">
-        <div><b id="wSpd">0</b><span>NEX / day</span></div>
+        <div><b id="wSpd">0</b><span>PIRATE / day</span></div>
         <div><b id="wFr">0</b><span>active friends</span></div>
       </div>
     </div>
@@ -535,14 +535,14 @@ nav div{border-radius:16px;box-shadow:0 8px 24px #0008}nav button.mid svg{box-sh
       <h2>Miner access</h2>
       <div class="chk"><span class="dot" id="k1">•</span><div><b>Wallet connected</b></div></div>
       <div class="chk"><span class="dot" id="k2">•</span><div><b>Activation paid</b><br><small class="mu">One-time 0.1 TON</small></div></div>
-      <div class="chk" hidden><span class="dot" id="k3">•</span><div><b>Withdraw minimum reached</b><br><small class="mu"><span id="wMin"></span> NEX</small></div></div>
+      <div class="chk" hidden><span class="dot" id="k3">•</span><div><b>Withdraw minimum reached</b><br><small class="mu"><span id="wMin"></span> PIRATE</small></div></div>
       <button class="btn pulse" id="payBtn">PAY 0.1 TON</button>
       <button class="btn o" id="verBtn">I already paid — verify</button>
     </div>
     <h2>Withdraw</h2>
     <div class="card">
       <p class="mu tiny" style="margin-bottom:10px">Requests are reviewed manually before payout.</p>
-      <input type="number" id="wAmt" inputmode="decimal" placeholder="Amount of NEX">
+      <input type="number" id="wAmt" inputmode="decimal" placeholder="Amount of PIRATE">
       <button class="btn g" id="wBtn">REQUEST WITHDRAWAL</button>
     </div>
     <h2>Activity</h2>
@@ -560,7 +560,7 @@ nav div{border-radius:16px;box-shadow:0 8px 24px #0008}nav button.mid svg{box-sh
     <div class="tiles">
       <div class="tile"><b id="pTot">0</b><small>invited</small></div>
       <div class="tile"><b id="pAct">0</b><small>active</small></div>
-      <div class="tile"><b id="pSpd">0</b><small>NEX/day</small></div>
+      <div class="tile"><b id="pSpd">0</b><small>PIRATE/day</small></div>
     </div>
     <div class="card">
       <h2>Invite friends</h2>
@@ -599,7 +599,7 @@ nav div{border-radius:16px;box-shadow:0 8px 24px #0008}nav button.mid svg{box-sh
 <div class="toast" id="toast"></div>
 
 <script>
-const BOT = 'NexoraMiniingBot', BASE = 600;
+const BOT = 'PirateMiniingBot', BASE = 600;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) {
@@ -754,7 +754,7 @@ $('#cpBtn').onclick = async () => {
   toast('Link copied');
 };
 $('#shBtn').onclick = () => {
-  const x = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent('Mine NEX with me on Pirate ⚡');
+  const x = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent('Mine PIRATE with me on Pirate ⚡');
   tg ? tg.openTelegramLink(x) : open(x);
 };
 
@@ -910,7 +910,7 @@ function draw() {
   $('#verBtn').style.display = act ? 'none' : 'block';
   $('#payBtn').textContent = act ? 'MINER IS ACTIVE ✓' : 'PAY 0.1 TON';
   $('#xp').style.width = (prog * 100) + '%';
-  $('#xpTxt').textContent = `Spend ${fmt(5000 - spent % 5000)} more NEX on boosts to reach level ${D.level + 1}`;
+  $('#xpTxt').textContent = `Spend ${fmt(5000 - spent % 5000)} more PIRATE on boosts to reach level ${D.level + 1}`;
   $('#sRef').textContent = D.refs.active;
   $('#sSpd').textContent = fmt(D.rate);
   $('#sLv').textContent = D.level;
@@ -922,10 +922,10 @@ function draw() {
 
   const a = +bAmt.value;
   $('#tiers').innerHTML = [[500, 1], [1000, 2], [5000, 3], [10000, 4]].map(([n, r], i) =>
-    `<div class="tier ${a === n ? 'sel' : ''}" data-a="${n}">${rig(r)}<b>${['Dinghy', 'Sloop', 'Frigate', 'Galleon'][i]}</b><em>${fmt(n)} NEX</em><small>+${fmt(n / 1000 * c.boostPer1k)} / day</small></div>`
+    `<div class="tier ${a === n ? 'sel' : ''}" data-a="${n}">${rig(r)}<b>${['Dinghy', 'Sloop', 'Frigate', 'Galleon'][i]}</b><em>${fmt(n)} PIRATE</em><small>+${fmt(n / 1000 * c.boostPer1k)} / day</small></div>`
   ).join('');
   $('#bPv').textContent = a > 0
-    ? `+${fmt(a / 1000 * c.boostPer1k, 1)} NEX/day → ${fmt(D.rate + a / 1000 * c.boostPer1k)} NEX/day`
+    ? `+${fmt(a / 1000 * c.boostPer1k, 1)} PIRATE/day → ${fmt(D.rate + a / 1000 * c.boostPer1k)} PIRATE/day`
     : 'Pick a pack or type an amount';
 
   $('#pTot').textContent = D.refs.total;
@@ -945,7 +945,7 @@ function draw() {
 
   $('#wHist').innerHTML = D.withdrawals.length
     ? D.withdrawals.map(w =>
-        `<div><span>${fmt(w.amount)} NEX · ${new Date(w.created_at * 1000).toLocaleDateString()}</span><span class="tag">${w.status}</span></div>`
+        `<div><span>${fmt(w.amount)} PIRATE · ${new Date(w.created_at * 1000).toLocaleDateString()}</span><span class="tag">${w.status}</span></div>`
       ).join('')
     : '<p class="mu tiny">No withdrawals yet.</p>';
 
@@ -986,7 +986,7 @@ setInterval(() => {
   if (D && D.user.miningActive && $('#v-mine').classList.contains('on')) {
     const e = document.createElement('div');
     e.className = 'ft';
-    e.textContent = '+' + (D.rate / 86400 * 3).toFixed(4) + ' NEX';
+    e.textContent = '+' + (D.rate / 86400 * 3).toFixed(4) + ' PIRATE';
     e.style.marginLeft = (Math.random() * 80 - 40) + 'px';
     $('.stage').appendChild(e);
     setTimeout(() => e.remove(), 2500);
