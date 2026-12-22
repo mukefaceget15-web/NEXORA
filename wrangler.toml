@@ -1,4 +1,4 @@
-name = "nexora-miniapp"
+name = "pirate-miniapp"
 keep_vars = true
 main = "src/index.js"
 compatibility_date = "2026-10-01"
@@ -11,10 +11,12 @@ run_worker_first = ["/api/*"]
 
 [[d1_databases]]
 binding = "DB"
-database_name = "nexora-db"
+database_name = "pirate-db"
 database_id = "7d231ee9-c10d-4970-a01d-9bd6e8f3f6cf"
 
 [vars]
-APP_NAME = "NEXORA"
+APP_NAME = "PIRATE"
 MINING_DAILY_RATE = "600"
 PAY_ADDRESS = "UQCgsuIkpTRmJUHHhqFtD9-2Ybi-5wLjXMaCkcIy8QVQYEn-"
+CHANNEL_1 = "@Piratemainr"
+CHANNEL_REWARD = "50"
