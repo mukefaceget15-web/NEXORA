@@ -1,4 +1,4 @@
-// NEXORA Worker — server-side ledger. The browser never decides balances or payments.
+// PIRATE Worker — server-side ledger. The browser never decides balances or payments.
 
 const num = (v, d) => (v !== undefined && v !== "" && !isNaN(Number(v)) ? Number(v) : d);
 const now = () => Math.floor(Date.now() / 1000);
@@ -22,7 +22,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders() });
-    if (url.pathname === "/api/health") return json({ ok: true, app: "NEXORA", hasBotToken: Boolean(env.TELEGRAM_BOT_TOKEN), hasPayAddress: Boolean(env.PAY_ADDRESS), hasTonKey: Boolean(env.TONCENTER_API_KEY), hasDb: Boolean(env.DB) });
+    if (url.pathname === "/api/health") return json({ ok: true, app: "PIRATE", hasBotToken: Boolean(env.TELEGRAM_BOT_TOKEN), hasPayAddress: Boolean(env.PAY_ADDRESS), hasTonKey: Boolean(env.TONCENTER_API_KEY), hasDb: Boolean(env.DB) });
     if (url.pathname === "/api/telegram/webhook" && request.method === "POST") return handleTelegramWebhook(request, env);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
 
@@ -64,7 +64,7 @@ function pendingOf(u, C) {
 async function checkpoint(env, id, C) {
   const t = now();
   const earned = "MIN(86400, MAX(0, ?1 - COALESCE(last_accrual_at, mining_started_at))) * (?2 + boost_spent / 1000.0 * ?3) / 86400.0";
-  await env.DB.prepare(`UPDATE users SET balance_nex = balance_nex + ${earned}, total_mined_nex = total_mined_nex + ${earned}, last_accrual_at = MAX(?1, COALESCE(last_accrual_at, 0)), updated_at = ?1 WHERE telegram_id = ?4 AND mining_started_at IS NOT NULL`)
+  await env.DB.prepare(`UPDATE users SET balance_pirate = balance_pirate + ${earned}, total_mined_pirate = total_mined_pirate + ${earned}, last_accrual_at = MAX(?1, COALESCE(last_accrual_at, 0)), updated_at = ?1 WHERE telegram_id = ?4 AND mining_started_at IS NOT NULL`)
     .bind(t, C.baseRate, C.boostPer1k, id).run();
 }
 async function state(env, id, C) {
@@ -78,7 +78,7 @@ async function state(env, id, C) {
   return {
     user: publicUser(u),
     checkin: ci,
-    balance: u.balance_nex || 0,
+    balance: u.balance_pirate || 0,
     pending: pendingOf(u, C),
     claimLeft: u.mining_started_at ? Math.max(0, 86400 - (now() - (u.last_accrual_at || u.mining_started_at))) : 0,
     rate: rateOf(u, C),
@@ -145,7 +145,7 @@ async function payVerify(env, id, C) {
     const claim = await env.DB.prepare("UPDATE payments SET status = 'done', transaction_hash = ?, confirmed_at = ? WHERE id = ? AND status = 'pending'").bind(hash, now(), row.code).run();
     if (!claim.meta.changes) continue;
     const act = await env.DB.prepare("UPDATE users SET mining_started_at = ?, last_accrual_at = ?, updated_at = ? WHERE telegram_id = ? AND mining_started_at IS NULL").bind(now(), now(), now(), id).run();
-    if (act.meta.changes && u.referrer_id) await env.DB.prepare("UPDATE users SET balance_nex = balance_nex + ? WHERE telegram_id = ?").bind(C.refBonus, u.referrer_id).run();
+    if (act.meta.changes && u.referrer_id) await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ? WHERE telegram_id = ?").bind(C.refBonus, u.referrer_id).run();
     return json({ ok: true, activated: true });
   }
   return json({ ok: false, error: "Payment not found yet. Wait a minute and try again." }, 404);
@@ -156,8 +156,8 @@ async function boost(request, env, id, C) {
   const b = await safeJson(request), a = Number(b && b.amount);
   if (!(a > 0) || a > 1e9) return json({ error: "Invalid amount" }, 400);
   await checkpoint(env, id, C);
-  const r = await env.DB.prepare("UPDATE users SET balance_nex = balance_nex - ?, boost_spent = boost_spent + ?, updated_at = ? WHERE telegram_id = ? AND balance_nex >= ?").bind(a, a, now(), id, a).run();
-  if (!r.meta.changes) return json({ error: "Not enough NEX" }, 400);
+  const r = await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate - ?, boost_spent = boost_spent + ?, updated_at = ? WHERE telegram_id = ? AND balance_pirate >= ?").bind(a, a, now(), id, a).run();
+  if (!r.meta.changes) return json({ error: "Not enough PIRATE" }, 400);
   return json(await state(env, id, C));
 }
 
@@ -174,7 +174,7 @@ async function adClaim(env, id, C) {
   const u = await getUser(env.DB, id);
   if (!u.ad_started_at || now() - u.ad_started_at < C.adSeconds - 1) return json({ error: "Ad not finished" }, 400);
   if ((u.ad_count || 0) >= C.adLimit) return json({ error: "Daily ad limit reached" }, 429);
-  const r = await env.DB.prepare("UPDATE users SET ad_started_at = NULL, ad_count = ad_count + 1, balance_nex = balance_nex + ? WHERE telegram_id = ? AND ad_started_at IS NOT NULL").bind(C.adReward, id).run();
+  const r = await env.DB.prepare("UPDATE users SET ad_started_at = NULL, ad_count = ad_count + 1, balance_pirate = balance_pirate + ? WHERE telegram_id = ? AND ad_started_at IS NOT NULL").bind(C.adReward, id).run();
   if (!r.meta.changes) return json({ error: "Ad not started" }, 400);
   return json(await state(env, id, C));
 }
@@ -187,7 +187,7 @@ async function channelClaim(request, env, id, C) {
   const ok = d.ok && ["member", "administrator", "creator"].includes(d.result.status);
   if (!ok) return json({ error: "Join the channel first" }, 400);
   const ins = await env.DB.prepare("INSERT OR IGNORE INTO tasks_done (telegram_id, task_key, created_at) VALUES (?, ?, ?)").bind(id, "channel_" + i, now()).run();
-  if (ins.meta.changes) await env.DB.prepare("UPDATE users SET balance_nex = balance_nex + ? WHERE telegram_id = ?").bind(C.channelReward, id).run();
+  if (ins.meta.changes) await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ? WHERE telegram_id = ?").bind(C.channelReward, id).run();
   return json(await state(env, id, C));
 }
 
@@ -197,9 +197,9 @@ async function withdraw(request, env, id, C) {
   let u = await getUser(env.DB, id);
   if (!u.mining_started_at) return json({ error: "Activate your miner first" }, 400);
   if (!u.wallet_address) return json({ error: "Connect your wallet first" }, 400);
-  if (!(a >= C.minWithdraw)) return json({ error: "Minimum is " + C.minWithdraw + " NEX" }, 400);
-  const r = await env.DB.prepare("UPDATE users SET balance_nex = balance_nex - ?, updated_at = ? WHERE telegram_id = ? AND balance_nex >= ?").bind(a, now(), id, a).run();
-  if (!r.meta.changes) return json({ error: "Not enough NEX" }, 400);
+  if (!(a >= C.minWithdraw)) return json({ error: "Minimum is " + C.minWithdraw + " PIRATE" }, 400);
+  const r = await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate - ?, updated_at = ? WHERE telegram_id = ? AND balance_pirate >= ?").bind(a, now(), id, a).run();
+  if (!r.meta.changes) return json({ error: "Not enough PIRATE" }, 400);
   await env.DB.prepare("INSERT INTO withdrawals (telegram_id, amount, wallet_address, created_at) VALUES (?, ?, ?, ?)").bind(id, a, u.wallet_address, now()).run();
   return json(await state(env, id, C));
 }
@@ -292,6 +292,6 @@ async function checkin(env, id, C) {
   if (!ins.meta.changes) return json({ error: "Already checked in today" }, 400);
   const ci = await checkinInfo(env, id);
   const reward = CHECKIN_REWARDS[(ci.streak - 1) % 7];
-  await env.DB.prepare("UPDATE users SET balance_nex = balance_nex + ? WHERE telegram_id = ?").bind(reward, id).run();
+  await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ? WHERE telegram_id = ?").bind(reward, id).run();
   return json(await state(env, id, C));
 }
