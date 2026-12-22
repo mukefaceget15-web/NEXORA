@@ -268,7 +268,7 @@ async function handleTelegramWebhook(request, env) {
   if (message?.text?.startsWith("/start")) {
     await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: message.chat.id, text: "Welcome to NEXORA! Open the Mini App to view your mining dashboard." })
+      body: JSON.stringify({ chat_id: message.chat.id, text: "Ahoy! Welcome to Pirate Miner. Open the app to start mining." })
     });
   }
   return json({ ok: true });
