@@ -495,97 +495,118 @@ input{background:#1a1a1a;border:1px solid #2e2e2e;border-radius:12px;font-family
     </div>
   </section>
 
+
   <!-- TASKS -->
   <section class="view" id="v-tasks">
-    <div class="card hero">
-      <svg><use href="#chest"/></svg>
-      <div><h1 style="margin:0">Tasks</h1><span class="chip y" id="tOpen" style="margin-top:6px">0 open</span></div>
+    <div class="card hero" style="background:linear-gradient(145deg,#1a1508,#12100a);border-color:#3d3018">
+      <svg width="56" height="56"><use href="#chest"/></svg>
+      <div>
+        <h1 style="margin:0">Tasks</h1>
+        <p class="mu tiny" style="margin-top:2px">Earn free PIRATE every day</p>
+        <span class="chip y" id="tOpen" style="margin-top:8px">0 open</span>
+      </div>
     </div>
-    <div class="card">
+
+    <div class="card" style="border-color:#2a4a38">
       <div class="row">
-        <div>
-          <h2 style="margin:0">Daily check-in</h2>
-          <p class="mu tiny">Day 7 chest pays the most. Miss a day and it restarts.</p>
+        <div style="flex:1">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+            <span style="font-size:18px">📅</span>
+            <h2 style="margin:0;color:var(--tx);text-transform:none;font-size:15px;letter-spacing:0;font-weight:700">Daily check-in</h2>
+          </div>
+          <p class="mu tiny">7-day streak · Day 7 is the biggest chest</p>
         </div>
         <span class="chip y" id="streak">🔥 0</span>
       </div>
       <div class="days" id="days"></div>
-      <button class="btn g" id="ciBtn" style="margin-top:0">CLAIM TODAY</button>
+      <button class="btn g" id="ciBtn" style="margin-top:4px">CLAIM TODAY</button>
     </div>
-    <h2 style="margin:18px 0 10px">Quests</h2>
-    <div class="tk">
-      <div class="ico a"><svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4l13 8-13 8z"/></svg></div>
-      <div>
+
+    <h2 style="margin:16px 0 10px">Quests</h2>
+    <div class="tk" style="border-color:#2a4a38">
+      <div class="ico a" style="background:linear-gradient(145deg,#1a3a28,#0f2a1e);border:none">
+        <svg viewBox="0 0 24 24" fill="#3dd68c" width="20" height="20"><path d="M7 4l13 8-13 8z"/></svg>
+      </div>
+      <div style="flex:1;min-width:0">
         <b>Watch an ad</b><br>
         <span class="rw">+<span id="adRw">50</span> <svg class="coin"><use href="#coin"/></svg></span>
-        <small class="mu" id="adInfo"></small>
+        <small class="mu" id="adInfo" style="display:block;margin-top:2px"></small>
       </div>
       <button class="sm" id="adBtn">Start</button>
     </div>
     <div id="chList"></div>
   </section>
 
-  <!-- BOOST -->
-  <section class="view" id="v-boost">
-    <h1>Shipyard</h1>
-    <div class="card gauge">
-      <svg viewBox="0 0 230 130">
-        <path d="M20 120a95 95 0 01190 0" fill="none" stroke="#000" stroke-width="16" stroke-linecap="round" opacity=".6"/>
-        <path id="arc" d="M20 120a95 95 0 01190 0" fill="none" stroke="url(#cg)" stroke-width="16" stroke-linecap="round" stroke-dasharray="298" stroke-dashoffset="298" style="transition:stroke-dashoffset .8s;filter:drop-shadow(0 0 8px #f3cc6a)"/>
-      </svg>
-      <div class="big"><span id="bSpd">0</span></div>
-      <p class="mu tiny">PIRATE / day · every 1,000 PIRATE adds +<span id="per1k"></span></p>
-    </div>
-    <div class="tiers" id="tiers"></div>
-    <div class="card" style="margin-top:14px">
-      <h2>Custom amount</h2>
-      <input type="number" id="bAmt" inputmode="decimal" placeholder="PIRATE to spend">
-      <div class="pv" id="bPv">Pick a pack or type an amount</div>
-      <button class="btn" id="bBuy">⚡ BUY BOOST</button>
-    </div>
-  </section>
+
+
 
   <!-- WALLET -->
   <section class="view" id="v-wallet">
-    <div class="card banner">
-      <svg viewBox="0 0 64 64">
-        <circle cx="32" cy="32" r="29" fill="#122b34" stroke="url(#cg)" stroke-width="4"/>
-        <circle cx="32" cy="32" r="18" fill="none" stroke="#f3cc6a" stroke-width="3" stroke-dasharray="4 5"/>
-        <circle cx="32" cy="32" r="7" fill="url(#cg)"/>
-        <path d="M32 14v8M32 42v8M14 32h8M42 32h8" stroke="#e8b447" stroke-width="4" stroke-linecap="round"/>
-      </svg>
-      <div><h1 style="margin:0">Treasure</h1><p class="mu tiny">Your PIRATE is stored safely here.</p></div>
-    </div>
     <div class="card bank">
-      <small>TOTAL BALANCE</small>
+      <small>TREASURE BALANCE</small>
       <div class="big"><svg class="coin"><use href="#coin"/></svg><span id="wbal">0</span></div>
       <div class="pair">
         <div><b id="wSpd">0</b><span>PIRATE / day</span></div>
         <div><b id="wFr">0</b><span>active friends</span></div>
       </div>
     </div>
-    <h2>TON wallet</h2>
+
     <div class="card">
-      <div id="tcRoot"></div>
-      <p class="tiny mu" style="margin-top:10px" id="wAddr">No wallet connected.</p>
+      <div class="row" style="margin-bottom:12px">
+        <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(145deg,#1a1508,#0a0a0a);border:1px solid #3d3018;display:grid;place-items:center;flex:none">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e8b447" stroke-width="2"><path d="M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M3 7l3-3h11"/></svg>
+        </div>
+        <div style="flex:1">
+          <b style="font-size:14px">Get started</b>
+          <p class="mu tiny">Connect wallet → pay once → mine</p>
+        </div>
+      </div>
+
+      <div class="chk" style="padding:12px 0;border-bottom:1px solid #2e2e2e">
+        <span class="dot" id="k1">1</span>
+        <div style="flex:1">
+          <b>Connect TON wallet</b>
+          <div id="tcRoot" style="margin-top:10px"></div>
+          <p class="tiny mu" id="wAddr" style="margin-top:8px">No wallet connected.</p>
+        </div>
+      </div>
+      <div class="chk" style="padding:12px 0;border-bottom:1px solid #2e2e2e">
+        <span class="dot" id="k2">2</span>
+        <div>
+          <b>Activate miner</b><br>
+          <small class="mu">One-time fee · 0.1 TON</small>
+        </div>
+      </div>
+      <div class="chk" style="padding:12px 0" hidden>
+        <span class="dot" id="k3">3</span>
+        <div>
+          <b>Withdraw unlocked</b><br>
+          <small class="mu">Min <span id="wMin"></span> PIRATE</small>
+        </div>
+      </div>
+
+      <button class="btn pulse" id="payBtn" style="margin-top:14px">PAY 0.1 TON</button>
+      <button class="btn o" id="verBtn">Already paid — verify</button>
     </div>
-    <div class="card">
-      <h2>Miner access</h2>
-      <div class="chk"><span class="dot" id="k1">•</span><div><b>Wallet connected</b></div></div>
-      <div class="chk"><span class="dot" id="k2">•</span><div><b>Activation paid</b><br><small class="mu">One-time 0.1 TON</small></div></div>
-      <div class="chk" hidden><span class="dot" id="k3">•</span><div><b>Withdraw minimum reached</b><br><small class="mu"><span id="wMin"></span> PIRATE</small></div></div>
-      <button class="btn pulse" id="payBtn">PAY 0.1 TON</button>
-      <button class="btn o" id="verBtn">I already paid — verify</button>
-    </div>
-    <h2>Withdraw</h2>
-    <div class="card">
-      <p class="mu tiny" style="margin-bottom:10px">Requests are reviewed manually before payout.</p>
+
+    <div class="card" style="margin-top:4px">
+      <div class="row" style="margin-bottom:8px">
+        <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(145deg,#0f2a1e,#0a1a14);border:1px solid #2a4a38;display:grid;place-items:center;flex:none">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3dd68c" stroke-width="2"><path d="M12 2v20M5 9l7-7 7 7"/></svg>
+        </div>
+        <div>
+          <b style="font-size:14px">Withdraw</b>
+          <p class="mu tiny">Manual review before payout</p>
+        </div>
+      </div>
       <input type="number" id="wAmt" inputmode="decimal" placeholder="Amount of PIRATE">
       <button class="btn g" id="wBtn">REQUEST WITHDRAWAL</button>
     </div>
-    <h2>Activity</h2>
+
+    <h2 style="margin:16px 0 10px">Activity</h2>
     <div class="card hist" id="wHist"></div>
   </section>
+
 
   <!-- PROFILE -->
   <section class="view" id="v-profile">
@@ -619,9 +640,8 @@ input{background:#1a1a1a;border:1px solid #2e2e2e;border-radius:12px;font-family
 <nav>
   <div>
     <button data-go="tasks"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-5"/></svg>Tasks</button>
-    <button data-go="boost"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Boost</button>
     <button data-go="mine" class="mid on"><svg viewBox="0 0 24 24"><path d="M12 2l8 4.5v9L12 22l-8-4.5v-9z"/><circle cx="12" cy="12" r="3"/></svg>Mine</button>
-    <button data-go="wallet"><svg viewBox="0 0 24 24"><path d="M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 7l3-3h11M16 14h2"/></svg>Treasure</button>
+    <button data-go="wallet"><svg viewBox="0 0 24 24"><path d="M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 7l3-3h11M16 14h2"/></svg>Vault</button>
     <button data-go="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Profile</button>
   </div>
 </nav>
@@ -903,23 +923,9 @@ $('#chList').onclick = e => {
   }
 };
 
-/* boost */
-const bAmt = $('#bAmt');
-$('#tiers').onclick = e => {
-  const t = e.target.closest('.tier');
-  if (!t) return;
-  bAmt.value = t.dataset.a;
-  draw();
-};
-bAmt.oninput = draw;
-$('#bBuy').onclick = () => {
-  const a = +bAmt.value;
-  if (!(a > 0)) return toast('Pick a pack first');
-  run(() => api('/api/boost', { amount: a }), 'Speed increased ⚡');
-  bAmt.value = '';
-};
-
-const rig = n => `<svg viewBox="0 0 48 48"><defs><linearGradient id="t${n}" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#0b2a36"/><stop offset="1" stop-color="#f3cc6a"/></linearGradient></defs>${[0,1,2,3].map(i => `<rect x="${6 + i * 10}" y="${40 - (i < n ? (i + 1) * 8 : 4)}" width="8" height="${i < n ? (i + 1) * 8 : 4}" rx="2.5" fill="${i < n ? `url(#t${n})` : '#2a2160'}"/>`).join('')}</svg>`;
+/* boost UI removed */
+const bAmt = { value: '' };
+const rig = () => '';
 
 $('#wBtn').onclick = () => {
   run(() => api('/api/withdraw', { amount: +$('#wAmt').value }), 'Withdrawal requested');
@@ -948,23 +954,22 @@ function draw() {
   $('#verBtn').style.display = act ? 'none' : 'block';
   $('#payBtn').textContent = act ? 'MINER IS ACTIVE ✓' : 'PAY 0.1 TON';
   $('#xp').style.width = (prog * 100) + '%';
-  $('#xpTxt').textContent = `Spend ${fmt(5000 - spent % 5000)} more PIRATE on boosts to reach level ${D.level + 1}`;
+  $('#xpTxt').textContent = `Level ${D.level} · keep mining to grow`;
   $('#sRef').textContent = D.refs.active;
   $('#sSpd').textContent = fmt(D.rate);
   $('#sLv').textContent = D.level;
-  $('#bSpd').textContent = fmt(D.rate);
-  $('#per1k').textContent = fmt(c.boostPer1k);
+  const _bs = $('#bSpd'); if (_bs) _bs.textContent = fmt(D.rate);
+  const _pk = $('#per1k'); if (_pk) _pk.textContent = fmt(c.boostPer1k);
   $('#refB').textContent = fmt(c.refBonus);
   $('#wMin').textContent = fmt(c.minWithdraw);
-  $('#arc').style.strokeDashoffset = 298 * (1 - Math.min(1, (D.rate - BASE) / (BASE * 4) + .04));
+  const _arc = $('#arc'); if (_arc) _arc.style.strokeDashoffset = 298 * (1 - Math.min(1, (D.rate - BASE) / (BASE * 4) + .04));
 
-  const a = +bAmt.value;
-  $('#tiers').innerHTML = [[500, 1], [1000, 2], [5000, 3], [10000, 4]].map(([n, r], i) =>
+  const a = 0;
+  const _tiers = $('#tiers');
+  if (_tiers) _tiers.innerHTML = [[500, 1], [1000, 2], [5000, 3], [10000, 4]].map(([n, r], i) =>
     `<div class="tier ${a === n ? 'sel' : ''}" data-a="${n}">${rig(r)}<b>${['Dinghy', 'Sloop', 'Frigate', 'Galleon'][i]}</b><em>${fmt(n)} PIRATE</em><small>+${fmt(n / 1000 * c.boostPer1k)} / day</small></div>`
   ).join('');
-  $('#bPv').textContent = a > 0
-    ? `+${fmt(a / 1000 * c.boostPer1k, 1)} PIRATE/day → ${fmt(D.rate + a / 1000 * c.boostPer1k)} PIRATE/day`
-    : 'Pick a pack or type an amount';
+  const _bp = $('#bPv'); if (_bp) _bp.textContent = '';
 
   $('#pTot').textContent = D.refs.total;
   $('#pAct').textContent = D.refs.active;
@@ -974,10 +979,12 @@ function draw() {
   $('#adBtn').disabled = D.ads.count >= D.ads.limit;
 
   $('#chList').innerHTML = c.channels.map((_, i) =>
-    `<div class="tk">
-      <div class="ico b"><svg viewBox="0 0 24 24" fill="#fff"><path d="M21 3L3 10.5l5.5 2L10 19l3-4 4.5 3.5z"/></svg></div>
-      <div><b>Join channel ${i + 1}</b><br><span class="rw">+${c.channelReward} ${COIN}</span></div>
-      ${D.channelsDone[i] ? '<span class="done">✓</span>' : `<button class="sm" data-i="${i}" data-s="join">Join</button>`}
+    `<div class="tk" style="border-color:${D.channelsDone[i] ? '#2a4a38' : '#2e2e2e'}">
+      <div class="ico" style="background:linear-gradient(145deg,#1a1508,#0a0a0a);border:1px solid #3d3018">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#e8b447" stroke-width="2" width="18" height="18"><path d="M21 5L2 12.5l7 1.5L12 21l9-16z"/></svg>
+      </div>
+      <div style="flex:1"><b>Join channel ${i + 1}</b><br><span class="rw">+${c.channelReward} ${COIN}</span></div>
+      ${D.channelsDone[i] ? '<span class="done" style="color:#3dd68c;font-weight:800">✓</span>' : `<button class="sm" data-i="${i}" data-s="join">Join</button>`}
     </div>`
   ).join('');
 
@@ -1003,12 +1010,13 @@ function draw() {
   $('#wSpd').textContent = fmt(D.rate);
   $('#wFr').textContent = D.refs.active;
   [
-    ['#k1', !!(wallet && wallet.account)],
-    ['#k2', act],
-    ['#k3', live() >= c.minWithdraw]
-  ].forEach(([s, v]) => {
-    $(s).className = 'dot' + (v ? ' ok' : '');
-    $(s).textContent = v ? '✓' : '•';
+    ['#k1', !!(wallet && wallet.account), '1'],
+    ['#k2', act, '2'],
+    ['#k3', live() >= c.minWithdraw, '3']
+  ].forEach(([s, v, n]) => {
+    const el = $(s); if (!el) return;
+    el.className = 'dot' + (v ? ' ok' : '');
+    el.textContent = v ? '✓' : n;
   });
 }
 
