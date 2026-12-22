@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>Pirate Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Pirata+One&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#0a0a0a;--card:#121212;--ln:#1e1e1e;--gold:#e8b447;--gold2:#f3cc6a;
+  --tx:#f3efe6;--mu:#8b8b8b;--g:#3dd68c;--r:#ff5c6a;--b:#4ea1ff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+button,input,select{font:inherit}
+a{color:var(--gold)}
+
+.login{
+  min-height:100vh;display:grid;place-items:center;padding:24px;
+  background:radial-gradient(ellipse at 50% 0%,#1a1508 0%,#0a0a0a 60%);
+}
+.login-box{
+  width:min(400px,100%);background:var(--card);border:1px solid var(--ln);
+  border-radius:20px;padding:32px 28px;text-align:center;
+  box-shadow:0 20px 60px #000a;
+}
+.login-box h1{font-family:'Pirata One',serif;font-size:32px;color:var(--gold2);margin-bottom:6px}
+.login-box p{color:var(--mu);font-size:13px;margin-bottom:22px}
+.login-box input{
+  width:100%;padding:14px 16px;border-radius:12px;border:1px solid var(--ln);
+  background:#0a0a0a;color:var(--tx);margin-bottom:12px;outline:none;
+}
+.login-box input:focus{border-color:var(--gold)}
+.login-box button{
+  width:100%;padding:14px;border:0;border-radius:12px;cursor:pointer;
+  background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1a1200;font-weight:700;
+}
+
+.app{display:none;min-height:100vh}
+.app.on{display:grid;grid-template-columns:240px 1fr}
+@media(max-width:860px){
+  .app.on{grid-template-columns:1fr}
+  .side{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:6px;padding:10px!important}
+  .side .brand,.side .nav-label{display:none}
+  .side button{flex:1;min-width:70px;padding:10px 8px!important;font-size:12px}
+}
+
+.side{
+  background:#0e0e0e;border-left:1px solid var(--ln);padding:20px 14px;
+  display:flex;flex-direction:column;gap:4px;
+}
+.brand{
+  font-family:'Pirata One',serif;font-size:26px;color:var(--gold2);
+  padding:8px 12px 20px;letter-spacing:.02em;
+}
+.brand small{display:block;font-family:'DM Sans',sans-serif;font-size:11px;color:var(--mu);margin-top:2px}
+.side button{
+  text-align:right;background:transparent;border:0;color:var(--mu);padding:12px 14px;
+  border-radius:12px;cursor:pointer;font-weight:600;transition:.15s;
+}
+.side button:hover,.side button.on{background:#1a1508;color:var(--gold2)}
+.side .out{margin-top:auto;color:var(--r)!important}
+
+.main{padding:22px 22px 40px;overflow-x:auto}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.topbar h2{font-size:22px;font-weight:700}
+.topbar .hint{color:var(--mu);font-size:13px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:22px}
+.stat{
+  background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:16px 14px;
+}
+.stat b{display:block;font-size:22px;color:var(--gold2);font-weight:700;margin-top:4px}
+.stat span{font-size:12px;color:var(--mu);text-transform:uppercase;letter-spacing:.06em}
+
+.card{
+  background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:16px;margin-bottom:16px;
+}
+.card h3{font-size:15px;margin-bottom:12px;color:var(--tx)}
+
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+input,select{
+  background:#0a0a0a;border:1px solid var(--ln);color:var(--tx);border-radius:10px;
+  padding:10px 12px;outline:none;
+}
+input:focus,select:focus{border-color:var(--gold)}
+input.search{flex:1;min-width:180px}
+
+.btn{
+  border:0;border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:700;font-size:13px;
+}
+.btn.g{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1a1200}
+.btn.o{background:#1a1a1a;color:var(--tx);border:1px solid var(--ln)}
+.btn.r{background:#2a1216;color:var(--r);border:1px solid #4a2028}
+.btn.b{background:#12202a;color:var(--b);border:1px solid #203848}
+.btn.s{background:#122a1e;color:var(--g);border:1px solid #1e4a38}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--ln);vertical-align:middle}
+th{color:var(--mu);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+tr:hover td{background:#161616}
+.mono{font-family:ui-monospace,monospace;font-size:12px}
+.badge{
+  display:inline-block;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:700;
+}
+.badge.ok{background:#122a1e;color:var(--g)}
+.badge.wait{background:#2a2410;color:var(--gold)}
+.badge.bad{background:#2a1216;color:var(--r)}
+.badge.off{background:#1a1a1a;color:var(--mu)}
+
+.pager{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:14px}
+.toast{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:#1a1a1a;border:1px solid var(--ln);color:var(--tx);padding:12px 18px;
+  border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:50;font-size:13px;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.modal-bg{
+  position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:40;padding:16px;
+}
+.modal-bg.on{display:grid}
+.modal{
+  width:min(480px,100%);background:var(--card);border:1px solid var(--ln);border-radius:18px;
+  padding:22px;max-height:90vh;overflow:auto;
+}
+.modal h3{margin-bottom:12px}
+.modal .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.empty{text-align:center;color:var(--mu);padding:28px 12px;font-size:14px}
+</style>
+</head>
+<body>
+
+<div class="login" id="login">
+  <div class="login-box">
+    <h1>Pirate Admin</h1>
+    <p>ورود با کلید ادمین</p>
+    <input type="password" id="keyIn" placeholder="ADMIN_SECRET" autocomplete="current-password"/>
+    <button id="loginBtn">ورود</button>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <aside class="side">
+    <div class="brand">Pirate<small>Control Panel</small></div>
+    <button class="on" data-tab="dash">داشبورد</button>
+    <button data-tab="users">کاربران</button>
+    <button data-tab="wd">برداشت‌ها</button>
+    <button data-tab="pay">پرداخت‌ها</button>
+    <button class="out" id="logout">خروج</button>
+  </aside>
+  <main class="main">
+    <!-- DASH -->
+    <section id="tab-dash">
+      <div class="topbar"><h2>داشبورد</h2><span class="hint" id="dashTime"></span></div>
+      <div class="grid" id="stats"></div>
+      <div class="card">
+        <h3>راهنما</h3>
+        <p style="color:var(--mu);font-size:13px;line-height:1.7">
+          • کاربران را جستجو و مسدود کنید<br/>
+          • برداشت‌های در انتظار را تأیید (Paid) یا رد (Refund) کنید<br/>
+          • موجودی را اضافه یا تنظیم کنید<br/>
+          • ماینر را دستی فعال کنید
+        </p>
+      </div>
+    </section>
+
+    <!-- USERS -->
+    <section id="tab-users" hidden>
+      <div class="topbar"><h2>کاربران</h2></div>
+      <div class="card">
+        <div class="row">
+          <input class="search" id="uq" placeholder="جستجو: آیدی، یوزرنیم، نام، والت…"/>
+          <button class="btn g" id="uSearch">جستجو</button>
+          <button class="btn o" id="uReload">بروزرسانی</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>کاربر</th><th>موجودی</th><th>ماین</th><th>وضعیت</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="uBody"></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button class="btn o" id="uPrev">قبلی</button>
+          <span class="hint" id="uPage">1</span>
+          <button class="btn o" id="uNext">بعدی</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- WITHDRAWALS -->
+    <section id="tab-wd" hidden>
+      <div class="topbar"><h2>برداشت‌ها</h2></div>
+      <div class="card">
+        <div class="row">
+          <select id="wdStatus">
+            <option value="pending">در انتظار</option>
+            <option value="paid">پرداخت‌شده</option>
+            <option value="rejected">رد شده</option>
+            <option value="all">همه</option>
+          </select>
+          <button class="btn o" id="wdReload">بروزرسانی</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>کاربر</th><th>مقدار</th><th>والت</th><th>وضعیت</th><th>زمان</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="wdBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAYMENTS -->
+    <section id="tab-pay" hidden>
+      <div class="topbar"><h2>فعال‌سازی‌ها (TON)</h2></div>
+      <div class="card">
+        <div class="row"><button class="btn o" id="payReload">بروزرسانی</button></div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr><th>کد</th><th>کاربر</th><th>وضعیت</th><th>هش</th><th>زمان</th></tr>
+            </thead>
+            <tbody id="payBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <h3 id="mTitle">کاربر</h3>
+    <div id="mBody"></div>
+    <div class="actions" id="mActions"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+let KEY = localStorage.getItem('pirate_admin_key') || '';
+let uPage = 1;
+
+function toast(m) {
+  const t = $('#toast');
+  t.textContent = m;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+function fmt(n, d = 2) {
+  return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: d });
+}
+function ago(ts) {
+  if (!ts) return '—';
+  const s = Math.floor(Date.now() / 1000) - Number(ts);
+  if (s < 60) return s + 's';
+  if (s < 3600) return Math.floor(s / 60) + 'm';
+  if (s < 86400) return Math.floor(s / 3600) + 'h';
+  return Math.floor(s / 86400) + 'd';
+}
+function dt(ts) {
+  if (!ts) return '—';
+  return new Date(Number(ts) * 1000).toLocaleString();
+}
+
+async function api(path, body) {
+  const r = await fetch(path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Admin-Secret': KEY
+    },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Error ' + r.status);
+  return d;
+}
+
+function showApp() {
+  $('#login').style.display = 'none';
+  $('#app').classList.add('on');
+  loadDash();
+}
+function showLogin() {
+  $('#login').style.display = '';
+  $('#app').classList.remove('on');
+}
+
+$('#loginBtn').onclick = async () => {
+  KEY = $('#keyIn').value.trim();
+  if (!KEY) return toast('کلید را وارد کنید');
+  try {
+    await api('/api/admin/stats');
+    localStorage.setItem('pirate_admin_key', KEY);
+    showApp();
+  } catch (e) {
+    toast(e.message || 'کلید اشتباه');
+  }
+};
+$('#logout').onclick = () => {
+  localStorage.removeItem('pirate_admin_key');
+  KEY = '';
+  showLogin();
+};
+if (KEY) {
+  api('/api/admin/stats').then(showApp).catch(() => { KEY = ''; localStorage.removeItem('pirate_admin_key'); });
+}
+
+$$ = s => [...document.querySelectorAll(s)];
+$$('.side button[data-tab]').forEach(b => {
+  b.onclick = () => {
+    $$('.side button[data-tab]').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    ['dash', 'users', 'wd', 'pay'].forEach(t => {
+      const el = $('#tab-' + t);
+      if (el) el.hidden = t !== b.dataset.tab;
+    });
+    if (b.dataset.tab === 'dash') loadDash();
+    if (b.dataset.tab === 'users') loadUsers();
+    if (b.dataset.tab === 'wd') loadWd();
+    if (b.dataset.tab === 'pay') loadPay();
+  };
+});
+
+async function loadDash() {
+  try {
+    const s = await api('/api/admin/stats');
+    $('#dashTime').textContent = new Date().toLocaleString();
+    $('#stats').innerHTML = [
+      ['کاربران', s.users],
+      ['ماینر فعال', s.activeMiners],
+      ['مسدود', s.banned],
+      ['موجودی کل', fmt(s.totalBalance)],
+      ['استخراج کل', fmt(s.totalMined)],
+      ['برداشت در انتظار', s.pendingWithdrawals + ' / ' + fmt(s.pendingAmount)],
+      ['پرداخت‌شده', s.paidWithdrawals + ' / ' + fmt(s.paidAmount)],
+      ['فعال‌سازی TON', s.activations]
+    ].map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
+  } catch (e) { toast(e.message); }
+}
+
+async function loadUsers() {
+  try {
+    const q = $('#uq').value.trim();
+    const d = await api('/api/admin/users?page=' + uPage + (q ? '&q=' + encodeURIComponent(q) : ''));
+    $('#uPage').textContent = d.page + ' / ' + Math.max(1, Math.ceil(d.total / d.limit));
+    const rows = d.users || [];
+    if (!rows.length) {
+      $('#uBody').innerHTML = '<tr><td colspan="5" class="empty">کاربری نیست</td></tr>';
+      return;
+    }
+    $('#uBody').innerHTML = rows.map(u => {
+      const name = (u.username ? '@' + u.username : '') || u.first_name || u.telegram_id;
+      const mine = u.mining_started_at ? '<span class="badge ok">فعال</span>' : '<span class="badge off">خاموش</span>';
+      const ban = Number(u.is_banned) ? '<span class="badge bad">مسدود</span>' : '<span class="badge ok">عادی</span>';
+      return `<tr>
+        <td><b>${esc(name)}</b><div class="mono" style="color:var(--mu)">${u.telegram_id}</div></td>
+        <td>${fmt(u.balance_pirate)}</td>
+        <td>${mine}</td>
+        <td>${ban}</td>
+        <td><button class="btn o" data-uid="${u.telegram_id}">جزئیات</button></td>
+      </tr>`;
+    }).join('');
+    $$('#uBody [data-uid]').forEach(b => b.onclick = () => openUser(b.dataset.uid));
+  } catch (e) { toast(e.message); }
+}
+$('#uSearch').onclick = () => { uPage = 1; loadUsers(); };
+$('#uReload').onclick = () => loadUsers();
+$('#uPrev').onclick = () => { if (uPage > 1) { uPage--; loadUsers(); } };
+$('#uNext').onclick = () => { uPage++; loadUsers(); };
+$('#uq').onkeydown = e => { if (e.key === 'Enter') { uPage = 1; loadUsers(); } };
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function openUser(id) {
+  try {
+    const d = await api('/api/admin/user?id=' + encodeURIComponent(id));
+    const u = d.user;
+    $('#mTitle').textContent = (u.username ? '@' + u.username : u.first_name || id);
+    $('#mBody').innerHTML = `
+      <div style="font-size:13px;line-height:1.8;color:var(--mu)">
+        <div><b style="color:var(--tx)">ID:</b> <span class="mono">${u.telegram_id}</span></div>
+        <div><b style="color:var(--tx)">نام:</b> ${esc(u.first_name || '')} ${esc(u.last_name || '')}</div>
+        <div><b style="color:var(--tx)">والت:</b> <span class="mono">${esc(u.wallet_address || '—')}</span></div>
+        <div><b style="color:var(--tx)">موجودی:</b> ${fmt(u.balance_pirate)} PIRATE</div>
+        <div><b style="color:var(--tx)">استخراج:</b> ${fmt(u.total_mined_pirate)}</div>
+        <div><b style="color:var(--tx)">ماین:</b> ${u.mining_started_at ? 'فعال · ' + dt(u.mining_started_at) : 'خاموش'}</div>
+        <div><b style="color:var(--tx)">رفرال:</b> ${d.referrals} نفر · از ${u.referrer_id || '—'}</div>
+        <div><b style="color:var(--tx)">مسدود:</b> ${Number(u.is_banned) ? 'بله — ' + esc(u.ban_reason || '') : 'خیر'}</div>
+        <div><b style="color:var(--tx)">عضویت:</b> ${dt(u.created_at)}</div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <input id="balAmt" type="number" step="any" placeholder="مقدار موجودی" style="flex:1"/>
+      </div>`;
+    $('#mActions').innerHTML = `
+      <button class="btn o" id="mClose">بستن</button>
+      <button class="btn b" id="mAdd">+ موجودی</button>
+      <button class="btn g" id="mSet">= تنظیم</button>
+      <button class="btn s" id="mAct">فعال‌سازی ماین</button>
+      ${Number(u.is_banned)
+        ? '<button class="btn s" id="mUnban">رفع مسدود</button>'
+        : '<button class="btn r" id="mBan">مسدود</button>'}`;
+    $('#modal').classList.add('on');
+    $('#mClose').onclick = () => $('#modal').classList.remove('on');
+    $('#mAdd').onclick = async () => {
+      const amount = Number($('#balAmt').value);
+      if (!Number.isFinite(amount)) return toast('مقدار نامعتبر');
+      await api('/api/admin/balance', { id, amount, mode: 'add' });
+      toast('موجودی اضافه شد');
+      openUser(id); loadUsers();
+    };
+    $('#mSet').onclick = async () => {
+      const amount = Number($('#balAmt').value);
+      if (!Number.isFinite(amount)) return toast('مقدار نامعتبر');
+      await api('/api/admin/balance', { id, amount, mode: 'set' });
+      toast('موجودی تنظیم شد');
+      openUser(id); loadUsers();
+    };
+    $('#mAct').onclick = async () => {
+      await api('/api/admin/activate', { id });
+      toast('ماینر فعال شد');
+      openUser(id); loadUsers();
+    };
+    const banBtn = $('#mBan');
+    if (banBtn) banBtn.onclick = async () => {
+      const reason = prompt('دلیل مسدودسازی؟') || 'Banned by admin';
+      await api('/api/admin/ban', { id, ban: true, reason });
+      toast('مسدود شد');
+      openUser(id); loadUsers();
+    };
+    const un = $('#mUnban');
+    if (un) un.onclick = async () => {
+      await api('/api/admin/ban', { id, ban: false });
+      toast('رفع مسدود');
+      openUser(id); loadUsers();
+    };
+  } catch (e) { toast(e.message); }
+}
+
+async function loadWd() {
+  try {
+    const st = $('#wdStatus').value;
+    const d = await api('/api/admin/withdrawals?status=' + st);
+    const rows = d.withdrawals || [];
+    if (!rows.length) {
+      $('#wdBody').innerHTML = '<tr><td colspan="7" class="empty">موردی نیست</td></tr>';
+      return;
+    }
+    $('#wdBody').innerHTML = rows.map(w => {
+      const name = w.username ? '@' + w.username : (w.first_name || w.telegram_id);
+      const badge = w.status === 'pending' ? 'wait' : w.status === 'paid' ? 'ok' : 'bad';
+      const actions = w.status === 'pending'
+        ? `<button class="btn s" data-w="paid" data-id="${w.id}">Paid</button>
+           <button class="btn r" data-w="rejected" data-id="${w.id}">رد / Refund</button>`
+        : '—';
+      return `<tr>
+        <td class="mono">#${w.id}</td>
+        <td>${esc(name)}<div class="mono" style="color:var(--mu)">${w.telegram_id}</div></td>
+        <td><b>${fmt(w.amount)}</b></td>
+        <td class="mono" style="max-width:120px;overflow:hidden;text-overflow:ellipsis">${esc(w.wallet_address || '')}</td>
+        <td><span class="badge ${badge}">${w.status}</span></td>
+        <td>${ago(w.created_at)}</td>
+        <td style="white-space:nowrap">${actions}</td>
+      </tr>`;
+    }).join('');
+    $$('#wdBody [data-w]').forEach(b => {
+      b.onclick = async () => {
+        if (!confirm(b.dataset.w === 'paid' ? 'تأیید پرداخت؟' : 'رد و برگشت موجودی؟')) return;
+        try {
+          await api('/api/admin/withdraw', { id: Number(b.dataset.id), action: b.dataset.w });
+          toast('انجام شد');
+          loadWd(); loadDash();
+        } catch (e) { toast(e.message); }
+      };
+    });
+  } catch (e) { toast(e.message); }
+}
+$('#wdReload').onclick = loadWd;
+$('#wdStatus').onchange = loadWd;
+
+async function loadPay() {
+  try {
+    const d = await api('/api/admin/payments');
+    const rows = d.payments || [];
+    if (!rows.length) {
+      $('#payBody').innerHTML = '<tr><td colspan="5" class="empty">موردی نیست</td></tr>';
+      return;
+    }
+    $('#payBody').innerHTML = rows.map(p => {
+      const badge = p.status === 'done' ? 'ok' : p.status === 'pending' ? 'wait' : 'off';
+      return `<tr>
+        <td class="mono">${esc(p.id)}</td>
+        <td>${esc(p.username ? '@' + p.username : p.telegram_id)}</td>
+        <td><span class="badge ${badge}">${p.status}</span></td>
+        <td class="mono" style="max-width:100px;overflow:hidden;text-overflow:ellipsis">${esc(p.transaction_hash || '—')}</td>
+        <td>${ago(p.created_at)}</td>
+      </tr>`;
+    }).join('');
+  } catch (e) { toast(e.message); }
+}
+$('#payReload').onclick = loadPay;
+
+$('#modal').onclick = e => { if (e.target === $('#modal')) $('#modal').classList.remove('on'); };
+</script>
+</body>
+</html>
