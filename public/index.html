@@ -366,6 +366,8 @@ h1{font:400 32px var(--hf);text-shadow:none}h2{font:400 20px var(--hf);color:#f3
 .reactor svg.doub{inset:52px;width:116px;height:116px;filter:drop-shadow(0 6px 14px #000a)}
 .off svg.doub{filter:grayscale(1) brightness(.6)}
 nav div{border-radius:16px;box-shadow:0 8px 24px #0008}nav button.mid svg{box-shadow:0 3px 0 #7a5213;background:#e8b447}
+.mined{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding:10px 13px;border-radius:10px;background:#0005}
+.mined b{font:400 24px var(--hf);color:#5fd0a0}
 </style>
 </head>
 <body>
@@ -396,6 +398,17 @@ nav div{border-radius:16px;box-shadow:0 8px 24px #0008}nav button.mid svg{box-sh
 
   <!-- MINE -->
   <section class="view on" id="v-mine">
+    <div class="card bank">
+      <small>Wallet balance (NEX)</small>
+      <div class="big"><svg class="coin"><use href="#coin"/></svg><span id="bal">0.0000</span></div>
+      <div class="mined"><span>Mining now</span><b id="mined">0.0000</b></div>
+      <div class="eq eqoff" id="eq"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="pair">
+        <div><b id="rate">0</b><span>NEX / day</span></div>
+        <div><b id="hr">0</b><span>NEX / hour</span></div>
+      </div>
+    </div>
+
     <div class="stage">
       <svg class="scene" viewBox="0 0 360 340" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#081a22"/><stop offset=".75" stop-color="#8a4a2a"/><stop offset="1" stop-color="#e0923c"/></linearGradient></defs><rect width="360" height="265" fill="url(#sky)"/><path d="M262 232h72l-12 24h-48zM296 232v-70M293 170q-30 22-27 52h27zM300 176q30 18 28 46h-28z" fill="#071218" stroke="#071218" stroke-width="3"/><path d="M296 162h20l-6 6 6 6h-20z" fill="#a8322a"/><path d="M0 255q30-12 60 0t60 0 60 0 60 0 60 0 60 0v85H0z" fill="#12404d"/><path d="M0 285q30-12 60 0t60 0 60 0 60 0 60 0 60 0v55H0z" fill="#081a22"/></svg>
       <div class="reactor off" id="core">
@@ -413,16 +426,6 @@ nav div{border-radius:16px;box-shadow:0 8px 24px #0008}nav button.mid svg{box-sh
         <svg class="doub" viewBox="0 0 64 64"><use href="#coin"/></svg>
       </div>
       <div class="lock">🔒</div>
-    </div>
-
-    <div class="card bank">
-      <small>YOUR NEX BALANCE</small>
-      <div class="big"><svg class="coin"><use href="#coin"/></svg><span id="bal">0.0000</span></div>
-      <div class="eq eqoff" id="eq"><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="pair">
-        <div><b id="rate">0</b><span>NEX / day</span></div>
-        <div><b id="hr">0</b><span>NEX / hour</span></div>
-      </div>
     </div>
 
     <div class="card">
@@ -681,10 +684,11 @@ const live = () => D ? D.balance : 0;
 const pending = () => D ? D.pending + Math.min((Date.now() - t0) / 1000, D.claimLeft) / 86400 * D.rate : 0;
 setInterval(() => {
   if (!D) return;
+  $('#mined').textContent = pending().toFixed(4);
   const left = Math.max(0, D.claimLeft - (Date.now() - t0) / 1000), on = D.user.miningActive;
   $('#clBtn').style.display = on ? 'block' : 'none';
   $('#clBtn').disabled = pending() <= 0;
-  $('#pend').textContent = !on ? '' : `Mined: ${pending().toFixed(4)} NEX · ` + (left > 0 ? `stops in ${Math.floor(left / 3600)}h ${Math.floor(left % 3600 / 60)}m` : 'stopped, claim to restart');
+  $('#pend').textContent = !on ? '' : (left > 0 ? `stops in ${Math.floor(left / 3600)}h ${Math.floor(left % 3600 / 60)}m` : 'stopped, claim to restart');
   $('#core').classList.toggle('off', !on || left <= 0);
 }, 1000);
 
