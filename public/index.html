@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#081a22">
-<title>Pirate Miner</title>
+<title>Pirate</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Nunito+Sans:wght@400;600;800&display=swap" rel="stylesheet">
@@ -274,6 +274,7 @@ input[type=number],input[type=text]{
 /* WALLET */
 .banner{display:flex;align-items:center;gap:13px}
 .banner svg{width:78px;height:78px;flex:none;filter:drop-shadow(0 0 18px #e8b447aa)}
+.chk[hidden]{display:none}
 .chk{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid #ffffff14}
 .chk:first-of-type{border-top:0}
 .dot{
@@ -347,7 +348,7 @@ nav button.mid svg{
 .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--v),var(--c))}
 #gate{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;text-align:center;padding:30px;z-index:90}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-/* Pirate Miner theme */
+/* Pirate theme */
 body{background:linear-gradient(#0d2a35,#081a22 420px)}
 h1{font:400 32px var(--hf);text-shadow:none}h2{font:400 20px var(--hf);color:#f3cc6a}
 .card,.tk,.tile,.tier,.day{backdrop-filter:none;box-shadow:none;border:1px solid #8a6d3b66}
@@ -382,7 +383,7 @@ nav div{border-radius:16px;box-shadow:0 8px 24px #0008}nav button.mid svg{box-sh
   </symbol>
 </defs></svg>
 
-<div id="gate"><div><h1>Pirate Miner</h1><p class="mu">Please open this app from inside Telegram.</p></div></div>
+<div id="gate"><div><h1>Pirate</h1><p class="mu">Please open this app from inside Telegram.</p></div></div>
 
 <div class="app">
   <div class="top">
@@ -432,6 +433,8 @@ nav div{border-radius:16px;box-shadow:0 8px 24px #0008}nav button.mid svg{box-sh
       <div class="xp"><i id="xp"></i></div>
       <p class="mu tiny" id="xpTxt"></p>
       <p class="mu tiny" id="mHint" style="margin-top:7px"></p>
+      <p class="tiny" id="pend" style="margin-top:8px"></p>
+      <button class="btn g" id="clBtn">Claim</button>
       <button class="btn pulse" id="actBtn">⚡ ACTIVATE MINER · 0.1 TON</button>
     </div>
 
@@ -529,7 +532,7 @@ nav div{border-radius:16px;box-shadow:0 8px 24px #0008}nav button.mid svg{box-sh
       <h2>Miner access</h2>
       <div class="chk"><span class="dot" id="k1">•</span><div><b>Wallet connected</b></div></div>
       <div class="chk"><span class="dot" id="k2">•</span><div><b>Activation paid</b><br><small class="mu">One-time 0.1 TON</small></div></div>
-      <div class="chk"><span class="dot" id="k3">•</span><div><b>Withdraw minimum reached</b><br><small class="mu"><span id="wMin"></span> NEX</small></div></div>
+      <div class="chk" hidden><span class="dot" id="k3">•</span><div><b>Withdraw minimum reached</b><br><small class="mu"><span id="wMin"></span> NEX</small></div></div>
       <button class="btn pulse" id="payBtn">PAY 0.1 TON</button>
       <button class="btn o" id="verBtn">I already paid — verify</button>
     </div>
@@ -593,7 +596,7 @@ nav div{border-radius:16px;box-shadow:0 8px 24px #0008}nav button.mid svg{box-sh
 <div class="toast" id="toast"></div>
 
 <script>
-const BOT = 'NexoraMiniingBot', BASE = 320;
+const BOT = 'NexoraMiniingBot', BASE = 600;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) {
@@ -674,7 +677,16 @@ async function run(f, ok) {
 }
 
 const load = () => run(() => api('/api/me'));
-const live = () => D ? D.balance + (D.user.miningActive ? (Date.now() - t0) / 864e5 * D.rate : 0) : 0;
+const live = () => D ? D.balance : 0;
+const pending = () => D ? D.pending + Math.min((Date.now() - t0) / 1000, D.claimLeft) / 86400 * D.rate : 0;
+setInterval(() => {
+  if (!D) return;
+  const left = Math.max(0, D.claimLeft - (Date.now() - t0) / 1000), on = D.user.miningActive;
+  $('#clBtn').style.display = on ? 'block' : 'none';
+  $('#clBtn').disabled = pending() <= 0;
+  $('#pend').textContent = !on ? '' : `Mined: ${pending().toFixed(4)} NEX · ` + (left > 0 ? `stops in ${Math.floor(left / 3600)}h ${Math.floor(left % 3600 / 60)}m` : 'stopped, claim to restart');
+  $('#core').classList.toggle('off', !on || left <= 0);
+}, 1000);
 
 function go(id) {
   $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + id));
@@ -738,7 +750,7 @@ $('#cpBtn').onclick = async () => {
   toast('Link copied');
 };
 $('#shBtn').onclick = () => {
-  const x = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent('Mine NEX with me on Pirate Miner ⚡');
+  const x = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent('Mine NEX with me on Pirate ⚡');
   tg ? tg.openTelegramLink(x) : open(x);
 };
 
@@ -799,6 +811,7 @@ async function activate() {
   }
 }
 $('#actBtn').onclick = activate;
+$('#clBtn').onclick = () => run(() => api('/api/claim', {}), 'Claimed ✓');
 $('#payBtn').onclick = activate;
 $('#verBtn').onclick = async () => {
   try {
@@ -886,7 +899,7 @@ function draw() {
   $('#eq').className = 'eq' + (act ? '' : ' eqoff');
   $('#mState').textContent = act ? 'Miner online' : 'Miner offline';
   $('#mHint').textContent = act
-    ? 'Mining continues even when the app is closed.'
+    ? 'Claim at least every 24 hours to keep mining.'
     : 'Pay 0.1 TON once to start mining and make your invites count.';
   $('#actBtn').style.display = act ? 'none' : 'block';
   $('#payBtn').disabled = act;
