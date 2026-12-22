@@ -719,30 +719,22 @@ img.coin.logo-coin, .logo-coin{
   height: 18px !important;
 }
 
-/* TonConnect dropdown fix */
-#tcRoot, #tcRoot * {
-  box-sizing: border-box;
-}
+/* TonConnect dropdown — push to the RIGHT so it stays on screen */
 #tcRoot {
   position: relative !important;
-  z-index: 40 !important;
+  z-index: 50 !important;
   width: 100% !important;
   overflow: visible !important;
+  display: flex !important;
+  justify-content: flex-start !important;
 }
-/* parent cards must not clip the menu */
 #v-wallet .card,
 #v-wallet,
-.view.on {
+.view.on,
+.app {
   overflow: visible !important;
 }
-/* common TC button + dropdown classes across versions */
-#tcRoot button,
-#tcRoot [class*="button"],
-ton-connect-button,
-.ton-connect-button {
-  max-width: 100% !important;
-}
-/* dropdown / actions menu */
+/* Force any TC dropdown/menu to the right side of the button */
 #tcRoot [class*="dropdown"],
 #tcRoot [class*="Dropdown"],
 #tcRoot [class*="menu"],
@@ -750,21 +742,31 @@ ton-connect-button,
 #tcRoot [class*="actions"],
 #tcRoot [class*="Actions"],
 #tcRoot [class*="list"],
-.tc-drop-menu,
-[class*="tc-"][class*="drop"] {
-  left: 0 !important;
-  right: auto !important;
+#tcRoot [class*="popup"],
+#tcRoot [class*="Popup"],
+#tcRoot > div > div,
+.tc-drop-menu {
+  left: auto !important;
+  right: 0 !important;
   transform: none !important;
-  min-width: 200px !important;
-  max-width: min(280px, 90vw) !important;
-  z-index: 9999 !important;
+  inset-inline-start: auto !important;
+  inset-inline-end: 0 !important;
+  min-width: 210px !important;
+  z-index: 99999 !important;
   border-radius: 14px !important;
-  overflow: hidden !important;
   box-shadow: 0 12px 40px #000c !important;
 }
-/* if menu is portaled to body */
-body > [class*="ton-connect"] [class*="dropdown"],
-body > [class*="tc-"][class*="menu"] {
+/* Portaled menus on body (library often renders outside #tcRoot) */
+body [class*="ton-connect"][class*="dropdown"],
+body [class*="ton-connect"][class*="menu"],
+body [class*="tc-"][class*="drop"],
+body [class*="tc-"][class*="menu"],
+body [class*="Dropdown"],
+body div[style*="position: fixed"][class*="ton"],
+body div[style*="position: absolute"][class*="ton"] {
+  left: auto !important;
+  right: 12px !important;
+  max-width: calc(100vw - 24px) !important;
   z-index: 99999 !important;
 }
 </style>
@@ -1429,6 +1431,37 @@ setInterval(() => {
 }, 60000);
 
 if (tg && tg.initData) load();
+
+/* keep TonConnect action menu on-screen (to the right) */
+(function () {
+  const shift = () => {
+    const nodes = document.querySelectorAll('body *');
+    nodes.forEach(el => {
+      if (!(el instanceof HTMLElement)) return;
+      const st = getComputedStyle(el);
+      if (st.position !== 'fixed' && st.position !== 'absolute') return;
+      const txt = (el.textContent || '');
+      if (!/Copy address|Disconnect|قطع|کپی/i.test(txt)) return;
+      if (el.children.length < 1 || el.children.length > 8) return;
+      const r = el.getBoundingClientRect();
+      if (r.width < 80 || r.width > 360) return;
+      // if mostly off the left edge, push right
+      if (r.left < 8) {
+        el.style.left = '12px';
+        el.style.right = 'auto';
+        el.style.transform = 'none';
+      }
+      // if still overflowing left half, prefer right alignment to button
+      if (r.left < 40) {
+        el.style.left = Math.max(12, Math.min(window.innerWidth - r.width - 12, 24)) + 'px';
+      }
+    });
+  };
+  const obs = new MutationObserver(() => requestAnimationFrame(shift));
+  obs.observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('click', () => setTimeout(shift, 50), true);
+})();
+
 </script>
 </body>
 </html>
