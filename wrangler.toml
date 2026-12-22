@@ -1,4 +1,5 @@
 name = "nexora-miniapp"
+keep_vars = true
 main = "src/index.js"
 compatibility_date = "2026-10-01"
 
@@ -15,5 +16,5 @@ database_id = "7d231ee9-c10d-4970-a01d-9bd6e8f3f6cf"
 
 [vars]
 APP_NAME = "NEXORA"
-MINING_DAILY_RATE = "320"
+MINING_DAILY_RATE = "600"
 PAY_ADDRESS = "UQCgsuIkpTRmJUHHhqFtD9-2Ybi-5wLjXMaCkcIy8QVQYEn-"
