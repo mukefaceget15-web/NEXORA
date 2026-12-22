@@ -54,9 +54,11 @@ async function ensureSchema(db) {
 }
 
 function adminAuth(request, env) {
-  const secret = request.headers.get("X-Admin-Secret") || new URL(request.url).searchParams.get("key") || "";
-  if (!env.ADMIN_SECRET || secret !== env.ADMIN_SECRET) return false;
-  return true;
+  const secret = (request.headers.get("X-Admin-Secret") || new URL(request.url).searchParams.get("key") || "").trim();
+  if (!env.ADMIN_SECRET) return { ok: false, error: "ADMIN_SECRET is not set on the server. Add it in Cloudflare → Worker → Settings → Variables (Secret)." };
+  if (!secret) return { ok: false, error: "Admin key missing" };
+  if (secret !== String(env.ADMIN_SECRET).trim()) return { ok: false, error: "Wrong admin key" };
+  return { ok: true };
 }
 
 export default {
@@ -68,8 +70,9 @@ export default {
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
 
     // Admin API (secret key, no Telegram auth)
-    if (url.pathname.startsWith("/api/admin/")) {
-      if (!adminAuth(request, env)) return json({ error: "Unauthorized" }, 401);
+    if (url.pathname.startsWith("/api/admin")) {
+      const a = adminAuth(request, env);
+      if (!a.ok) return json({ error: a.error }, 401);
       try {
         await ensureSchema(env.DB);
         return await handleAdmin(request, env, url);
