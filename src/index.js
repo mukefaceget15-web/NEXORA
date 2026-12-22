@@ -13,8 +13,8 @@ function cfg(env) {
     adLimit: num(env.AD_LIMIT, 5),
     adSeconds: num(env.AD_SECONDS, 10),
     payNano: String(env.PAY_NANO || "100000000"), // 0.1 TON
-    channelReward: num(env.CHANNEL_REWARD, 100),
-    channels: [env.CHANNEL_1, env.CHANNEL_2, env.CHANNEL_3].filter(Boolean)
+    channelReward: num(env.CHANNEL_REWARD, 50),
+    channels: [env.CHANNEL_1 || "@Piratemainr", env.CHANNEL_2, env.CHANNEL_3].filter(Boolean)
   };
 }
 
@@ -70,8 +70,15 @@ async function checkpoint(env, id, C) {
 async function state(env, id, C) {
   const u = await getUser(env.DB, id);
   const refs = await env.DB.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN mining_started_at IS NOT NULL THEN 1 ELSE 0 END) AS active FROM users WHERE referrer_id = ?").bind(id).first();
-  const done = await env.DB.prepare("SELECT task_key FROM tasks_done WHERE telegram_id = ?").bind(id).all();
+  const done = await env.DB.prepare("SELECT task_key, created_at FROM tasks_done WHERE telegram_id = ?").bind(id).all();
   const keys = (done.results || []).map(r => r.task_key);
+  const doneMap = Object.fromEntries((done.results || []).map(r => [r.task_key, Number(r.created_at || 0)]));
+  const tnow = now();
+  const channelsData = C.channels.map((_, i) => {
+    const ts = doneMap["channel_" + i] || 0;
+    const left = ts ? Math.max(0, 86400 - (tnow - ts)) : 0;
+    return { done: left > 0, left };
+  });
   const wd = await env.DB.prepare("SELECT amount, status, created_at FROM withdrawals WHERE telegram_id = ? ORDER BY id DESC LIMIT 5").bind(id).all();
   const today = new Date().toISOString().slice(0, 10);
   const ci = await checkinInfo(env, id);
@@ -85,7 +92,8 @@ async function state(env, id, C) {
     level: 1 + Math.floor((u.boost_spent || 0) / 5000),
     refs: { total: refs?.total || 0, active: refs?.active || 0 },
     ads: { count: u.ad_day === today ? u.ad_count : 0, limit: C.adLimit },
-    channelsDone: C.channels.map((_, i) => keys.includes("channel_" + i)),
+    channelsDone: channelsData.map(x => x.done),
+    channelsData,
     withdrawals: wd.results || [],
     config: {
       payAddress: env.PAY_ADDRESS, payNano: C.payNano, minWithdraw: C.minWithdraw, boostPer1k: C.boostPer1k,
@@ -184,10 +192,18 @@ async function channelClaim(request, env, id, C) {
   if (!ch) return json({ error: "Unknown channel" }, 400);
   const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getChatMember?chat_id=${encodeURIComponent(ch)}&user_id=${id}`);
   const d = await res.json();
-  const ok = d.ok && ["member", "administrator", "creator"].includes(d.result.status);
+  const ok = d.ok && ["member", "administrator", "creator"].includes(d.result?.status);
   if (!ok) return json({ error: "Join the channel first" }, 400);
-  const ins = await env.DB.prepare("INSERT OR IGNORE INTO tasks_done (telegram_id, task_key, created_at) VALUES (?, ?, ?)").bind(id, "channel_" + i, now()).run();
-  if (ins.meta.changes) await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ? WHERE telegram_id = ?").bind(C.channelReward, id).run();
+  const key = "channel_" + i;
+  const last = await env.DB.prepare("SELECT created_at FROM tasks_done WHERE telegram_id = ? AND task_key = ?").bind(id, key).first();
+  const t = now();
+  if (last && t - Number(last.created_at || 0) < 86400) {
+    const left = 86400 - (t - Number(last.created_at));
+    return json({ error: "Next claim in " + Math.ceil(left / 3600) + "h" }, 429);
+  }
+  await env.DB.prepare("DELETE FROM tasks_done WHERE telegram_id = ? AND task_key = ?").bind(id, key).run();
+  await env.DB.prepare("INSERT INTO tasks_done (telegram_id, task_key, created_at) VALUES (?, ?, ?)").bind(id, key, t).run();
+  await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ? WHERE telegram_id = ?").bind(C.channelReward, id).run();
   return json(await state(env, id, C));
 }
 
