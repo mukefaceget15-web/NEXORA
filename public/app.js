@@ -63,7 +63,7 @@ function profileContent() {
   if (!initData) {
     return `
       <p class="muted">
-        Please open NEXORA from your Telegram bot.
+        Please open PIRATE from your Telegram bot.
       </p>
     `;
   }
@@ -82,7 +82,7 @@ function profileContent() {
   const fullName = [
     currentUser.firstName,
     currentUser.lastName
-  ].filter(Boolean).join(" ") || "NEXORA User";
+  ].filter(Boolean).join(" ") || "PIRATE User";
 
   return `
     <div class="profile-info">
@@ -100,12 +100,12 @@ function profileContent() {
         ${safeText(currentUser.telegramId)}
       </p>
 
-      <p><b>NEX Balance:</b>
-        ${Number(currentUser.balanceNex || 0).toFixed(4)}
+      <p><b>PIRATE Balance:</b>
+        ${Number(currentUser.balancePirate || 0).toFixed(4)}
       </p>
 
       <p><b>Total Mined:</b>
-        ${Number(currentUser.totalMinedNex || 0).toFixed(4)} NEX
+        ${Number(currentUser.totalMinedPirate || 0).toFixed(4)} PIRATE
       </p>
 
       <p><b>Wallet:</b>
@@ -138,7 +138,7 @@ async function loadProfile() {
     ).slice(0, 1).toUpperCase();
 
     $("balance").textContent = Number(
-      currentUser.balanceNex || 0
+      currentUser.balancePirate || 0
     ).toFixed(4);
 
     $("minerState").textContent = currentUser.miningActive
@@ -191,16 +191,16 @@ document.querySelectorAll("[data-tab]").forEach(btn => {
 
       tasks: `
         <p class="muted">
-          Tasks: watch an ad (+50 NEX),
-          join channel 1 (+100 NEX),
-          join channel 2 (+100 NEX).
+          Tasks: watch an ad (+50 PIRATE),
+          join channel 1 (+100 PIRATE),
+          join channel 2 (+100 PIRATE).
           Rewards require server-side verification.
         </p>
       `,
 
       boost: `
         <p class="muted">
-          NEX purchases can increase mining speed
+          PIRATE purchases can increase mining speed
           after on-chain payment confirmation.
         </p>
       `
