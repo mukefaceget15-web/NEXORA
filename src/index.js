@@ -18,20 +18,76 @@ function cfg(env) {
   };
 }
 
+
+async function ensureSchema(db) {
+  try {
+    await db.prepare("ALTER TABLE users ADD COLUMN is_banned INTEGER NOT NULL DEFAULT 0").run();
+  } catch (e) {}
+  try {
+    await db.prepare("ALTER TABLE users ADD COLUMN ban_reason TEXT").run();
+  } catch (e) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS withdrawals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      telegram_id TEXT NOT NULL,
+      amount REAL NOT NULL,
+      wallet_address TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at INTEGER NOT NULL,
+      processed_at INTEGER
+    )`).run();
+  } catch (e) {}
+  try {
+    await db.prepare("ALTER TABLE withdrawals ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'").run();
+  } catch (e) {}
+  try {
+    await db.prepare("ALTER TABLE withdrawals ADD COLUMN processed_at INTEGER").run();
+  } catch (e) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS tasks_done (
+      telegram_id TEXT NOT NULL,
+      task_key TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (telegram_id, task_key)
+    )`).run();
+  } catch (e) {}
+}
+
+function adminAuth(request, env) {
+  const secret = request.headers.get("X-Admin-Secret") || new URL(request.url).searchParams.get("key") || "";
+  if (!env.ADMIN_SECRET || secret !== env.ADMIN_SECRET) return false;
+  return true;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders() });
-    if (url.pathname === "/api/health") return json({ ok: true, app: "PIRATE", hasBotToken: Boolean(env.TELEGRAM_BOT_TOKEN), hasPayAddress: Boolean(env.PAY_ADDRESS), hasTonKey: Boolean(env.TONCENTER_API_KEY), hasDb: Boolean(env.DB) });
+    if (url.pathname === "/api/health") return json({ ok: true, app: "PIRATE", hasBotToken: Boolean(env.TELEGRAM_BOT_TOKEN), hasPayAddress: Boolean(env.PAY_ADDRESS), hasTonKey: Boolean(env.TONCENTER_API_KEY), hasDb: Boolean(env.DB), hasAdmin: Boolean(env.ADMIN_SECRET) });
     if (url.pathname === "/api/telegram/webhook" && request.method === "POST") return handleTelegramWebhook(request, env);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+
+    // Admin API (secret key, no Telegram auth)
+    if (url.pathname.startsWith("/api/admin/")) {
+      if (!adminAuth(request, env)) return json({ error: "Unauthorized" }, 401);
+      try {
+        await ensureSchema(env.DB);
+        return await handleAdmin(request, env, url);
+      } catch (e) {
+        return json({ error: e.message || String(e) }, 500);
+      }
+    }
 
     const auth = await authenticateTelegram(request, env);
     if (!auth.ok) return json({ error: auth.error }, 401);
     const tg = auth.user, id = String(tg.id), C = cfg(env), p = url.pathname, m = request.method;
 
     try {
+      await ensureSchema(env.DB);
       await upsertTelegramUser(env.DB, tg, auth.startParam);
+      // ban check
+      const banned = await env.DB.prepare("SELECT is_banned, ban_reason FROM users WHERE telegram_id = ?").bind(id).first();
+      if (banned && Number(banned.is_banned)) return json({ error: "Account banned" + (banned.ban_reason ? (": " + banned.ban_reason) : "") }, 403);
       if (p === "/api/me" && m === "GET") return json(await state(env, id, C));
       if (p === "/api/wallet/link" && m === "POST") return await walletLink(request, env, id);
       if (p === "/api/pay/create" && m === "POST") return await payCreate(env, id, C);
@@ -284,13 +340,13 @@ async function withdraw(request, env, id, C) {
   if (!(a >= C.minWithdraw)) return json({ error: "Minimum is " + C.minWithdraw + " PIRATE" }, 400);
   const r = await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate - ?, updated_at = ? WHERE telegram_id = ? AND balance_pirate >= ?").bind(a, now(), id, a).run();
   if (!r.meta.changes) return json({ error: "Not enough PIRATE" }, 400);
-  await env.DB.prepare("INSERT INTO withdrawals (telegram_id, amount, wallet_address, created_at) VALUES (?, ?, ?, ?)").bind(id, a, u.wallet_address, now()).run();
+  await env.DB.prepare("INSERT INTO withdrawals (telegram_id, amount, wallet_address, status, created_at) VALUES (?, ?, ?, 'pending', ?)").bind(id, a, u.wallet_address, now()).run();
   return json(await state(env, id, C));
 }
 
 /* ---------- infrastructure ---------- */
 function corsHeaders() {
-  return { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data", "Access-Control-Allow-Methods": "GET,POST,OPTIONS" };
+  return { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data, X-Admin-Secret", "Access-Control-Allow-Methods": "GET,POST,OPTIONS" };
 }
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", ...corsHeaders() } });
@@ -378,4 +434,166 @@ async function checkin(env, id, C) {
   const reward = CHECKIN_REWARDS[(ci.streak - 1) % 7];
   await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ? WHERE telegram_id = ?").bind(reward, id).run();
   return json(await state(env, id, C));
+}
+
+
+/* ---------- Admin panel API ---------- */
+async function handleAdmin(request, env, url) {
+  const p = url.pathname.replace(/\/$/, "");
+  const m = request.method;
+  const C = cfg(env);
+
+  if (p === "/api/admin/stats" && m === "GET") {
+    const users = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
+    const active = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE mining_started_at IS NOT NULL").first();
+    const banned = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE is_banned = 1").first();
+    const bal = await env.DB.prepare("SELECT COALESCE(SUM(balance_pirate),0) AS s, COALESCE(SUM(total_mined_pirate),0) AS m FROM users").first();
+    const wPending = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount),0) AS s FROM withdrawals WHERE status = 'pending'").first();
+    const wDone = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount),0) AS s FROM withdrawals WHERE status = 'paid'").first();
+    const pays = await env.DB.prepare("SELECT COUNT(*) AS n FROM payments WHERE status = 'done'").first();
+    return json({
+      users: users?.n || 0,
+      activeMiners: active?.n || 0,
+      banned: banned?.n || 0,
+      totalBalance: bal?.s || 0,
+      totalMined: bal?.m || 0,
+      pendingWithdrawals: wPending?.n || 0,
+      pendingAmount: wPending?.s || 0,
+      paidWithdrawals: wDone?.n || 0,
+      paidAmount: wDone?.s || 0,
+      activations: pays?.n || 0
+    });
+  }
+
+  if (p === "/api/admin/users" && m === "GET") {
+    const q = (url.searchParams.get("q") || "").trim();
+    const page = Math.max(1, Number(url.searchParams.get("page") || 1));
+    const limit = 30;
+    const offset = (page - 1) * limit;
+    let rows, total;
+    if (q) {
+      const like = "%" + q.replace(/%/g, "") + "%";
+      total = await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM users WHERE telegram_id LIKE ? OR IFNULL(username,'') LIKE ? OR IFNULL(first_name,'') LIKE ? OR IFNULL(wallet_address,'') LIKE ?"
+      ).bind(like, like, like, like).first();
+      rows = await env.DB.prepare(
+        `SELECT telegram_id, username, first_name, last_name, wallet_address, balance_pirate, total_mined_pirate,
+                mining_started_at, is_banned, ban_reason, referrer_id, created_at, updated_at
+         FROM users
+         WHERE telegram_id LIKE ? OR IFNULL(username,'') LIKE ? OR IFNULL(first_name,'') LIKE ? OR IFNULL(wallet_address,'') LIKE ?
+         ORDER BY created_at DESC LIMIT ? OFFSET ?`
+      ).bind(like, like, like, like, limit, offset).all();
+    } else {
+      total = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
+      rows = await env.DB.prepare(
+        `SELECT telegram_id, username, first_name, last_name, wallet_address, balance_pirate, total_mined_pirate,
+                mining_started_at, is_banned, ban_reason, referrer_id, created_at, updated_at
+         FROM users ORDER BY created_at DESC LIMIT ? OFFSET ?`
+      ).bind(limit, offset).all();
+    }
+    return json({ page, limit, total: total?.n || 0, users: rows.results || [] });
+  }
+
+  if (p === "/api/admin/user" && m === "GET") {
+    const id = url.searchParams.get("id");
+    if (!id) return json({ error: "id required" }, 400);
+    const u = await env.DB.prepare("SELECT * FROM users WHERE telegram_id = ?").bind(id).first();
+    if (!u) return json({ error: "Not found" }, 404);
+    const wds = await env.DB.prepare("SELECT * FROM withdrawals WHERE telegram_id = ? ORDER BY id DESC LIMIT 20").bind(id).all();
+    const pays = await env.DB.prepare("SELECT * FROM payments WHERE telegram_id = ? ORDER BY created_at DESC LIMIT 20").bind(id).all();
+    const refs = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE referrer_id = ?").bind(id).first();
+    return json({ user: u, withdrawals: wds.results || [], payments: pays.results || [], referrals: refs?.n || 0 });
+  }
+
+  if (p === "/api/admin/ban" && m === "POST") {
+    const b = await safeJson(request);
+    const id = String(b?.id || "");
+    const ban = b?.ban !== false && b?.ban !== 0;
+    const reason = b?.reason || null;
+    if (!id) return json({ error: "id required" }, 400);
+    await env.DB.prepare("UPDATE users SET is_banned = ?, ban_reason = ?, updated_at = ? WHERE telegram_id = ?")
+      .bind(ban ? 1 : 0, ban ? reason : null, now(), id).run();
+    return json({ ok: true, banned: ban });
+  }
+
+  if (p === "/api/admin/balance" && m === "POST") {
+    const b = await safeJson(request);
+    const id = String(b?.id || "");
+    const amount = Number(b?.amount);
+    const mode = b?.mode === "set" ? "set" : "add";
+    if (!id || !Number.isFinite(amount)) return json({ error: "id and amount required" }, 400);
+    if (mode === "set") {
+      await env.DB.prepare("UPDATE users SET balance_pirate = ?, updated_at = ? WHERE telegram_id = ?").bind(amount, now(), id).run();
+    } else {
+      await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ?, updated_at = ? WHERE telegram_id = ?").bind(amount, now(), id).run();
+    }
+    const u = await getUser(env.DB, id);
+    return json({ ok: true, balance: u?.balance_pirate });
+  }
+
+  if (p === "/api/admin/activate" && m === "POST") {
+    const b = await safeJson(request);
+    const id = String(b?.id || "");
+    if (!id) return json({ error: "id required" }, 400);
+    const t = now();
+    await env.DB.prepare(
+      "UPDATE users SET mining_started_at = COALESCE(mining_started_at, ?), last_accrual_at = COALESCE(last_accrual_at, ?), updated_at = ? WHERE telegram_id = ?"
+    ).bind(t, t, t, id).run();
+    return json({ ok: true });
+  }
+
+  if (p === "/api/admin/withdrawals" && m === "GET") {
+    const status = url.searchParams.get("status") || "pending";
+    const page = Math.max(1, Number(url.searchParams.get("page") || 1));
+    const limit = 40;
+    const offset = (page - 1) * limit;
+    let rows, total;
+    if (status === "all") {
+      total = await env.DB.prepare("SELECT COUNT(*) AS n FROM withdrawals").first();
+      rows = await env.DB.prepare(
+        `SELECT w.*, u.username, u.first_name FROM withdrawals w
+         LEFT JOIN users u ON u.telegram_id = w.telegram_id
+         ORDER BY w.id DESC LIMIT ? OFFSET ?`
+      ).bind(limit, offset).all();
+    } else {
+      total = await env.DB.prepare("SELECT COUNT(*) AS n FROM withdrawals WHERE status = ?").bind(status).first();
+      rows = await env.DB.prepare(
+        `SELECT w.*, u.username, u.first_name FROM withdrawals w
+         LEFT JOIN users u ON u.telegram_id = w.telegram_id
+         WHERE w.status = ? ORDER BY w.id DESC LIMIT ? OFFSET ?`
+      ).bind(status, limit, offset).all();
+    }
+    return json({ page, total: total?.n || 0, withdrawals: rows.results || [] });
+  }
+
+  if (p === "/api/admin/withdraw" && m === "POST") {
+    const b = await safeJson(request);
+    const id = Number(b?.id);
+    const action = b?.action; // paid | rejected
+    if (!id || !["paid", "rejected"].includes(action)) return json({ error: "id and action required" }, 400);
+    const row = await env.DB.prepare("SELECT * FROM withdrawals WHERE id = ?").bind(id).first();
+    if (!row) return json({ error: "Not found" }, 404);
+    if (row.status !== "pending") return json({ error: "Already processed" }, 409);
+    if (action === "paid") {
+      await env.DB.prepare("UPDATE withdrawals SET status = 'paid', processed_at = ? WHERE id = ? AND status = 'pending'")
+        .bind(now(), id).run();
+    } else {
+      // refund
+      await env.DB.prepare("UPDATE withdrawals SET status = 'rejected', processed_at = ? WHERE id = ? AND status = 'pending'")
+        .bind(now(), id).run();
+      await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ?, updated_at = ? WHERE telegram_id = ?")
+        .bind(row.amount, now(), row.telegram_id).run();
+    }
+    return json({ ok: true, action });
+  }
+
+  if (p === "/api/admin/payments" && m === "GET") {
+    const rows = await env.DB.prepare(
+      `SELECT p.*, u.username FROM payments p LEFT JOIN users u ON u.telegram_id = p.telegram_id
+       ORDER BY p.created_at DESC LIMIT 50`
+    ).all();
+    return json({ payments: rows.results || [] });
+  }
+
+  return json({ error: "Unknown admin route" }, 404);
 }
