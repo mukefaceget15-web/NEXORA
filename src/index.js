@@ -5,16 +5,16 @@ const now = () => Math.floor(Date.now() / 1000);
 
 function cfg(env) {
   return {
-    baseRate: num(env.MINING_DAILY_RATE, 320),
+    baseRate: num(env.MINING_DAILY_RATE, 600),
     boostPer1k: num(env.BOOST_PER_1K, 100),
     refBonus: num(env.REF_BONUS, 500),
-    minWithdraw: num(env.MIN_WITHDRAW, 5000),
+    minWithdraw: num(env.MIN_WITHDRAW, 1),
     adReward: num(env.AD_REWARD, 50),
     adLimit: num(env.AD_LIMIT, 5),
     adSeconds: num(env.AD_SECONDS, 10),
     payNano: String(env.PAY_NANO || "100000000"), // 0.1 TON
     channelReward: num(env.CHANNEL_REWARD, 100),
-    channels: [env.CHANNEL_1, env.CHANNEL_2].filter(Boolean)
+    channels: [env.CHANNEL_1, env.CHANNEL_2, env.CHANNEL_3].filter(Boolean)
   };
 }
 
@@ -36,6 +36,7 @@ export default {
       if (p === "/api/wallet/link" && m === "POST") return await walletLink(request, env, id);
       if (p === "/api/pay/create" && m === "POST") return await payCreate(env, id, C);
       if (p === "/api/pay/verify" && m === "POST") return await payVerify(env, id, C);
+      if (p === "/api/claim" && m === "POST") { await checkpoint(env, id, C); return json(await state(env, id, C)); }
       if (p === "/api/boost" && m === "POST") return await boost(request, env, id, C);
       if (p === "/api/task/ad/start" && m === "POST") return await adStart(env, id, C);
       if (p === "/api/task/ad/claim" && m === "POST") return await adClaim(env, id, C);
@@ -52,17 +53,17 @@ export default {
 
 /* ---------- ledger helpers ---------- */
 const rateOf = (u, C) => C.baseRate + (u.boost_spent || 0) / 1000 * C.boostPer1k;
-function liveBalance(u, C) {
-  const bal = u.balance_nex || 0;
-  if (!u.mining_started_at) return bal;
+// Mined but not yet claimed. Mining stops 24h after the last claim.
+function pendingOf(u, C) {
+  if (!u.mining_started_at) return 0;
   const last = u.last_accrual_at || u.mining_started_at;
-  return bal + Math.max(0, now() - last) * rateOf(u, C) / 86400;
+  return Math.min(86400, Math.max(0, now() - last)) * rateOf(u, C) / 86400;
 }
 // Move accrued mining into the stored balance. Call before any balance change.
 // A single UPDATE, so parallel requests cannot credit the same seconds twice.
 async function checkpoint(env, id, C) {
   const t = now();
-  const earned = "MAX(0, ?1 - COALESCE(last_accrual_at, mining_started_at)) * (?2 + boost_spent / 1000.0 * ?3) / 86400.0";
+  const earned = "MIN(86400, MAX(0, ?1 - COALESCE(last_accrual_at, mining_started_at))) * (?2 + boost_spent / 1000.0 * ?3) / 86400.0";
   await env.DB.prepare(`UPDATE users SET balance_nex = balance_nex + ${earned}, total_mined_nex = total_mined_nex + ${earned}, last_accrual_at = MAX(?1, COALESCE(last_accrual_at, 0)), updated_at = ?1 WHERE telegram_id = ?4 AND mining_started_at IS NOT NULL`)
     .bind(t, C.baseRate, C.boostPer1k, id).run();
 }
@@ -77,7 +78,9 @@ async function state(env, id, C) {
   return {
     user: publicUser(u),
     checkin: ci,
-    balance: liveBalance(u, C),
+    balance: u.balance_nex || 0,
+    pending: pendingOf(u, C),
+    claimLeft: u.mining_started_at ? Math.max(0, 86400 - (now() - (u.last_accrual_at || u.mining_started_at))) : 0,
     rate: rateOf(u, C),
     level: 1 + Math.floor((u.boost_spent || 0) / 5000),
     refs: { total: refs?.total || 0, active: refs?.active || 0 },
@@ -195,7 +198,6 @@ async function withdraw(request, env, id, C) {
   if (!u.mining_started_at) return json({ error: "Activate your miner first" }, 400);
   if (!u.wallet_address) return json({ error: "Connect your wallet first" }, 400);
   if (!(a >= C.minWithdraw)) return json({ error: "Minimum is " + C.minWithdraw + " NEX" }, 400);
-  await checkpoint(env, id, C);
   const r = await env.DB.prepare("UPDATE users SET balance_nex = balance_nex - ?, updated_at = ? WHERE telegram_id = ? AND balance_nex >= ?").bind(a, now(), id, a).run();
   if (!r.meta.changes) return json({ error: "Not enough NEX" }, 400);
   await env.DB.prepare("INSERT INTO withdrawals (telegram_id, amount, wallet_address, created_at) VALUES (?, ?, ?, ?)").bind(id, a, u.wallet_address, now()).run();
@@ -268,7 +270,7 @@ async function handleTelegramWebhook(request, env) {
   if (message?.text?.startsWith("/start")) {
     await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: message.chat.id, text: "Ahoy! Welcome to Pirate Miner. Open the app to start mining." })
+      body: JSON.stringify({ chat_id: message.chat.id, text: "Ahoy! Welcome to Pirate. Open the app to start mining." })
     });
   }
   return json({ ok: true });
