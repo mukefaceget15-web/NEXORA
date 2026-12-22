@@ -1,255 +1,241 @@
-
-const tg = window.Telegram?.WebApp;
-
+const BOT = 'PirateMiniingBot', BASE = 600;
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const tg = window.Telegram && Telegram.WebApp;
 if (tg) {
-  tg.ready();
-  tg.expand();
+  try { tg.ready(); tg.expand(); tg.setHeaderColor('#0a0a0a'); tg.setBackgroundColor('#0a0a0a'); } catch (e) {}
 }
+if (!tg || !tg.initData) { const g = $('#gate'); if (g) g.style.display = 'grid'; }
 
-const initData = tg?.initData || "";
+const fmt = (n, d = 0) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const COIN = '<svg class="coin"><use href="#coin"/></svg>';
+let D = null, t0 = 0, pick = 0, tt;
 
-const $ = (id) => document.getElementById(id);
-const detail = $("detail");
-
-let currentUser = null;
-let profileError = null;
-
-async function api(path, options = {}) {
-  const res = await fetch(path, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      "X-Telegram-Init-Data": initData,
-      ...(options.headers || {})
-    }
+async function api(p, b) {
+  const r = await fetch(p, {
+    method: b === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': (tg && tg.initData) || '' },
+    body: b === undefined ? undefined : JSON.stringify(b)
   });
-
-  const data = await res.json().catch(() => ({}));
-
-  if (!res.ok) {
-    throw new Error(data.error || "Request failed");
-  }
-
-  return data;
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Something went wrong');
+  return d;
 }
-
-function safeText(value) {
-  return String(value ?? "").replace(/[&<>"']/g, c => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  }[c]));
+const hap = t => { try { tg.HapticFeedback.notificationOccurred(t); } catch (e) {} };
+function toast(m) {
+  const t = $('#toast'); if (!t) return;
+  t.textContent = m; t.classList.add('show');
+  clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2800);
 }
-
-function showDetail(title, body) {
-  detail.classList.remove("hidden");
-
-  detail.innerHTML = `
-    <div class="section-head">
-      <h3>${safeText(title)}</h3>
-      <button class="small-btn" id="closeDetail">Close</button>
-    </div>
-    ${body}
-  `;
-
-  $("closeDetail").onclick = () => {
-    detail.classList.add("hidden");
-  };
+function confetti() {
+  const cols = ['#e8b447', '#f3cc6a', '#3dd68c', '#ffd166'];
+  for (let i = 0; i < 20; i++) {
+    const e = document.createElement('i');
+    const a = Math.random() * 6.28, d = 100 + Math.random() * 160;
+    e.style.cssText = `position:fixed;left:50%;top:40%;width:7px;height:10px;border-radius:2px;background:${cols[i%4]};z-index:85;pointer-events:none`;
+    document.body.appendChild(e);
+    e.animate([{ transform:'translate(0,0)', opacity:1 },{ transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d+150}px)`, opacity:0 }],
+      { duration:1000+Math.random()*600, easing:'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => e.remove();
+  }
 }
-
-function profileContent() {
-  if (!initData) {
-    return `
-      <p class="muted">
-        Please open PIRATE from your Telegram bot.
-      </p>
-    `;
-  }
-
-  if (!currentUser) {
-    return `
-      <p class="muted">
-        ${safeText(profileError || "Loading Telegram profile...")}
-      </p>
-      <button class="outline-btn" id="retryProfile">
-        Try Again
-      </button>
-    `;
-  }
-
-  const fullName = [
-    currentUser.firstName,
-    currentUser.lastName
-  ].filter(Boolean).join(" ") || "PIRATE User";
-
-  return `
-    <div class="profile-info">
-      <p><b>Name:</b> ${safeText(fullName)}</p>
-
-      <p><b>Username:</b>
-        ${safeText(
-          currentUser.username
-            ? "@" + currentUser.username
-            : "Not set"
-        )}
-      </p>
-
-      <p><b>Telegram ID:</b>
-        ${safeText(currentUser.telegramId)}
-      </p>
-
-      <p><b>PIRATE Balance:</b>
-        ${Number(currentUser.balancePirate || 0).toFixed(4)}
-      </p>
-
-      <p><b>Total Mined:</b>
-        ${Number(currentUser.totalMinedPirate || 0).toFixed(4)} PIRATE
-      </p>
-
-      <p><b>Wallet:</b>
-        ${safeText(currentUser.walletAddress || "Not connected")}
-      </p>
-
-      <p><b>Mining:</b>
-        ${currentUser.miningActive ? "Active" : "Not Active"}
-      </p>
-    </div>
-  `;
-}
-
-async function loadProfile() {
-  if (!initData) {
-    profileError = "Open this app from your Telegram bot to sign in.";
-    $("minerHint").textContent = profileError;
-    return;
-  }
-
+async function run(f, ok) {
   try {
-    profileError = null;
+    const r = await f();
+    if (r && r.user) { D = r; t0 = Date.now(); draw(); }
+    if (ok) { toast(ok); confetti(); hap('success'); }
+    return r;
+  } catch (e) { toast(e.message); hap('error'); }
+}
+const load = () => run(() => api('/api/me'));
+const live = () => D ? D.balance : 0;
+const pending = () => D ? D.pending + Math.min((Date.now()-t0)/1000, D.claimLeft)/86400*D.rate : 0;
 
-    const data = await api("/api/me");
+setInterval(() => {
+  if (!D) return;
+  const m = $('#mined'); if (m) m.textContent = pending().toFixed(4);
+  const left = Math.max(0, D.claimLeft - (Date.now()-t0)/1000), on = D.user.miningActive;
+  const cl = $('#clBtn'); if (cl) { cl.style.display = on ? 'block' : 'none'; cl.disabled = pending() <= 0; }
+  const pend = $('#pend'); if (pend) pend.textContent = !on ? '' : (left > 0 ? `Stops in ${Math.floor(left/3600)}h ${Math.floor(left%3600/60)}m` : 'Stopped — claim to restart');
+  const core = $('#core'); if (core) { core.classList.toggle('off', !on || left <= 0); core.classList.toggle('on', on && left > 0); }
+}, 1000);
 
-    currentUser = data.user;
+function go(id) {
+  $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + id));
+  $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.go === id));
+  scrollTo(0, 0);
+  try { tg.HapticFeedback.selectionChanged(); } catch (e) {}
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 
-    $("avatar").textContent = (
-      currentUser.firstName || "N"
-    ).slice(0, 1).toUpperCase();
+const u = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || { id: 0, first_name: 'Miner' };
+const link = `https://t.me/${BOT}?startapp=ref_${u.id}`;
 
-    $("balance").textContent = Number(
-      currentUser.balancePirate || 0
-    ).toFixed(4);
-
-    $("minerState").textContent = currentUser.miningActive
-      ? "MINING ACTIVE"
-      : "NOT ACTIVE";
-
-    $("minerHint").textContent = "Telegram account connected.";
-
-  } catch (e) {
-    profileError = e.message;
-    $("minerHint").textContent = e.message;
-  }
+function setAv(el, user) {
+  if (!el) return;
+  if (user.photo_url || user.photoUrl) el.innerHTML = `<img src="${user.photo_url || user.photoUrl}" alt="">`;
+  else el.textContent = (user.first_name || user.firstName || 'P')[0].toUpperCase();
 }
 
-$("activateBtn").addEventListener("click", () => {
-  showDetail(
-    "Activate miner",
-    `
-      <p class="muted">
-        Activation requires a 0.1 GRAM payment.
-        Payment verification is not configured yet.
-        The miner cannot be activated until the server
-        verifies the payment.
-      </p>
-    `
-  );
-});
+function draw() {
+  if (!D) return;
+  const c = D.config || {}, user = D.user || {};
+  const bal = live();
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  set('#tbal', fmt(bal, 2)); set('#bal', fmt(bal, 4)); set('#wbal', fmt(bal, 4));
+  set('#rate', fmt(D.rate, 1)); set('#hr', fmt(D.rate / 24, 2));
+  set('#sSpd', fmt(D.rate, 0)); set('#sLv', D.level || 1); set('#sRef', (D.refs && D.refs.total) || 0);
+  set('#bSpd', fmt(D.rate, 1)); set('#per1k', fmt(c.boostPer1k || 100, 0));
+  set('#wSpd', fmt(D.rate, 0)); set('#wFr', (D.refs && D.refs.active) || 0);
+  set('#wMin', fmt(c.minWithdraw || 1, 0)); set('#refB', fmt(c.refBonus || 500, 0));
+  set('#adRw', fmt(c.adReward || 50, 0));
+  const ads = D.ads || {};
+  set('#adInfo', `${ads.count || 0}/${ads.limit || 5} today`);
+  const adBtn = $('#adBtn'); if (adBtn) adBtn.disabled = (ads.count || 0) >= (ads.limit || 5);
 
-document.querySelectorAll("[data-tab]").forEach(btn => {
-  btn.addEventListener("click", async () => {
-    const tab = btn.dataset.tab;
+  const on = user.miningActive;
+  const act = $('#actBtn'), cl = $('#clBtn');
+  if (act) act.style.display = on ? 'none' : 'block';
+  if (cl) cl.style.display = on ? 'block' : 'none';
+  set('#mHint', on ? 'Mining active' : 'Activate mining to start earning');
+  const core = $('#core'); if (core) { core.classList.toggle('off', !on); core.classList.toggle('on', !!on); }
 
-    const content = {
-      wallet: `
-        <p class="muted">
-          Connect a TON wallet using TON Connect.
-          Wallet ownership must be verified before withdrawals.
-        </p>
-        <button class="outline-btn" disabled>
-          TON Connect integration — coming soon
-        </button>
-      `,
+  const hasW = !!(user.walletAddress);
+  const k1 = $('#k1'), k2 = $('#k2');
+  if (k1) { k1.classList.toggle('on', hasW); k1.textContent = hasW ? '✓' : '1'; }
+  if (k2) { k2.classList.toggle('on', !!on); k2.textContent = on ? '✓' : '2'; }
+  set('#wAddr', hasW ? user.walletAddress.slice(0, 6) + '…' + user.walletAddress.slice(-4) : 'No wallet connected.');
+  const pay = $('#payBtn'), ver = $('#verBtn');
+  if (pay) pay.style.display = on ? 'none' : 'block';
+  if (ver) ver.style.display = on ? 'none' : 'block';
 
-      invite: `
-        <p class="muted">
-          Your personal referral link will appear here
-          after referral tracking is enabled.
-        </p>
-      `,
+  setAv($('#topAv'), user); setAv($('#pAv'), user);
+  set('#pName', [user.firstName, user.lastName].filter(Boolean).join(' ') || 'Pirate');
+  set('#pUser', user.username ? '@' + user.username : '');
+  set('#pLvl', 'LEVEL ' + (D.level || 1));
+  set('#pTot', (D.refs && D.refs.total) || 0);
+  set('#pAct', (D.refs && D.refs.active) || 0);
+  set('#pSpd', fmt(D.rate, 0));
+  const rl = $('#refLink'); if (rl) rl.value = link;
 
-      tasks: `
-        <p class="muted">
-          Tasks: watch an ad (+50 PIRATE),
-          join channel 1 (+100 PIRATE),
-          join channel 2 (+100 PIRATE).
-          Rewards require server-side verification.
-        </p>
-      `,
+  const xp = $('#xp'); if (xp) xp.querySelector('i').style.width = Math.max(4, Math.min(100, ((D.rate - BASE) % 5000) / 50)) + '%';
+  set('#xpTxt', `Level ${D.level || 1} · boost to grow faster`);
 
-      boost: `
-        <p class="muted">
-          PIRATE purchases can increase mining speed
-          after on-chain payment confirmation.
-        </p>
-      `
-    };
-
-    if (tab === "profile") {
-      if (!currentUser && !profileError) {
-        await loadProfile();
-      }
-
-      showDetail("Profile", profileContent());
-
-      const retry = $("retryProfile");
-
-      if (retry) {
-        retry.onclick = async () => {
-          profileError = null;
-          retry.disabled = true;
-          retry.textContent = "Loading...";
-
-          await loadProfile();
-
-          showDetail("Profile", profileContent());
-        };
-      }
-
-      return;
+  const ci = D.checkin || {};
+  set('#streak', '🔥 ' + (ci.streak || 0));
+  const days = $('#days');
+  if (days) {
+    days.innerHTML = '';
+    const rewards = ci.rewards || [50, 60, 70, 80, 90, 100, 200];
+    for (let i = 0; i < 7; i++) {
+      const d = document.createElement('div');
+      d.className = 'day' + ((ci.streak || 0) > i ? ' ok' : '');
+      d.innerHTML = `<span>Day ${i + 1}</span><b>+${rewards[i]}</b>`;
+      days.appendChild(d);
     }
+  }
+  const ciBtn = $('#ciBtn');
+  if (ciBtn) { ciBtn.disabled = !!ci.doneToday; ciBtn.textContent = ci.doneToday ? 'DONE TODAY' : 'CLAIM TODAY'; }
 
-    showDetail(
-      tab[0].toUpperCase() + tab.slice(1),
-      content[tab] || ""
-    );
-  });
+  const ch = c.channels || [];
+  const doneKeys = D.tasksDone || D.done || [];
+  const list = $('#chList');
+  if (list) {
+    list.innerHTML = '';
+    let open = 0;
+    ch.forEach((chId, i) => {
+      const done = Array.isArray(doneKeys) && doneKeys.includes('channel_' + i);
+      if (!done) open++;
+      const el = document.createElement('div');
+      el.className = 'tk';
+      el.innerHTML = `<div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#e8b447" stroke-width="2"><path d="M21 5L2 12.5l7 1.5L12 21l9-16z"/></svg></div>
+        <div style="flex:1"><b>Join channel ${i + 1}</b><br><span class="rw">+${c.channelReward || 100} ${COIN}</span></div>
+        <button class="sm" data-ch="${i}" ${done ? 'disabled' : ''}>${done ? 'Done' : 'Join'}</button>`;
+      list.appendChild(el);
+    });
+    if ((ads.count || 0) < (ads.limit || 5)) open++;
+    if (!ci.doneToday) open++;
+    set('#tOpen', open + ' open');
+  }
+
+  const tiers = [1000, 2500, 5000, 10000], names = ['Dinghy', 'Sloop', 'Frigate', 'Galleon'];
+  const tiersEl = $('#tiers');
+  if (tiersEl) tiersEl.innerHTML = tiers.map((n, i) =>
+    `<div class="tier ${pick === n ? 'sel' : ''}" data-a="${n}"><b>${names[i]}</b><em>${fmt(n)} PIRATE</em><small>+${fmt(n / 1000 * (c.boostPer1k || 100))} / day</small></div>`
+  ).join('');
+
+  const hist = $('#wHist');
+  if (hist) {
+    const wds = D.withdrawals || [];
+    hist.innerHTML = wds.length
+      ? wds.map(w => `<div><span>${fmt(w.amount)} PIRATE · ${new Date(w.created_at * 1000).toLocaleDateString()}</span><span class="tag">${w.status}</span></div>`).join('')
+      : '<p class="mu tiny">No withdrawals yet.</p>';
+  }
+  const a = Number(($('#bAmt') || {}).value) || pick || 0;
+  set('#bPv', a ? `+${fmt(a / 1000 * (c.boostPer1k || 100), 1)} PIRATE/day → ${fmt(D.rate + a / 1000 * (c.boostPer1k || 100))} PIRATE/day` : '');
+}
+
+$('#clBtn') && $('#clBtn').addEventListener('click', () => run(() => api('/api/claim'), 'Claimed!'));
+$('#actBtn') && $('#actBtn').addEventListener('click', () => go('wallet'));
+$('#bBuy') && $('#bBuy').addEventListener('click', () => {
+  const a = Number($('#bAmt').value) || pick;
+  if (!a || a <= 0) return toast('Enter an amount');
+  run(() => api('/api/boost', { amount: a }), 'Boosted!');
+});
+$('#bAmt') && $('#bAmt').addEventListener('input', () => { pick = 0; if (D) draw(); });
+document.addEventListener('click', e => {
+  const t = e.target.closest('.tier');
+  if (t) { pick = Number(t.dataset.a); const b = $('#bAmt'); if (b) b.value = pick; if (D) draw(); }
+  const ch = e.target.closest('[data-ch]');
+  if (ch && !ch.disabled) {
+    const i = Number(ch.dataset.ch);
+    if (D && D.config && D.config.channels && D.config.channels[i]) {
+      const url = D.config.channels[i];
+      const full = url.startsWith('http') ? url : 'https://t.me/' + String(url).replace('@', '');
+      tg ? tg.openTelegramLink(full) : open(full);
+    }
+    run(() => api('/api/task/channel', { index: i }), 'Channel joined!');
+  }
+});
+$('#ciBtn') && $('#ciBtn').addEventListener('click', () => run(() => api('/api/checkin'), 'Checked in!'));
+$('#adBtn') && $('#adBtn').addEventListener('click', async () => {
+  try {
+    await api('/api/task/ad/start');
+    const modal = $('#adModal'); modal.classList.add('on');
+    const sec = (D && D.config && D.config.adSeconds) || 10;
+    const bar = $('#adBar');
+    for (let i = 0; i <= sec; i++) { if (bar) bar.style.width = (i / sec * 100) + '%'; const adSec = document.querySelector('#adSec'); if (adSec) adSec.textContent = (sec - i) + 's'; await sleep(1000); }
+    modal.classList.remove('on');
+    await run(() => api('/api/task/ad/claim'), 'Ad reward claimed!');
+  } catch (e) { const m = $('#adModal'); if (m) m.classList.remove('on'); toast(e.message); }
+});
+$('#payBtn') && $('#payBtn').addEventListener('click', async () => {
+  try { const r = await api('/api/pay/create'); toast('Send 0.1 TON with comment: ' + r.code); } catch (e) { toast(e.message); }
+});
+$('#verBtn') && $('#verBtn').addEventListener('click', () => run(() => api('/api/pay/verify'), 'Miner activated!'));
+$('#wBtn') && $('#wBtn').addEventListener('click', () => {
+  const a = Number($('#wAmt').value); if (!a) return toast('Enter amount');
+  run(() => api('/api/withdraw', { amount: a }), 'Withdrawal requested');
+});
+$('#cpBtn') && $('#cpBtn').addEventListener('click', () => {
+  navigator.clipboard.writeText(link).then(() => toast('Link copied')).catch(() => toast(link));
+});
+$('#shBtn') && $('#shBtn').addEventListener('click', () => {
+  const x = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent('Mine PIRATE with me on Pirate');
+  tg ? tg.openTelegramLink(x) : open(x);
 });
 
-document.querySelectorAll("[data-task]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    showDetail(
-      "Watch an ad",
-      `
-        <p class="muted">
-          Ad provider integration is not configured yet.
-          Rewards will only be credited after a valid
-          ad completion callback.
-        </p>
-      `
-    );
-  });
-});
+try {
+  if (window.TON_CONNECT_UI) {
+    const ui = new TON_CONNECT_UI.TonConnectUI({
+      manifestUrl: location.origin + '/tonconnect-manifest.json',
+      buttonRootId: 'tcRoot'
+    });
+    ui.onStatusChange(w => {
+      if (w && w.account && w.account.address) {
+        api('/api/wallet/link', { address: w.account.address }).then(load).catch(() => {});
+      }
+    });
+  }
+} catch (e) {}
 
-loadProfile();
+if (tg && tg.initData) load();
