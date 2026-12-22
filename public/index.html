@@ -699,6 +699,25 @@ input{background:#0c0c0c;border:1px solid #2a2a2a;border-radius:12px;font-family
 #core .r2{ transform-origin: 100px 100px; animation: spin 9s linear infinite reverse; }
 #core.off .r1, #core.off .r2{ animation-play-state: paused; opacity: .3; }
 .stage{ overflow: visible !important; display: grid !important; place-items: center !important; height: 240px !important; }
+
+img.coin.logo-coin, .logo-coin{
+  width: 1.35em !important;
+  height: 1.35em !important;
+  object-fit: contain !important;
+  vertical-align: -0.25em !important;
+  display: inline-block !important;
+  filter: drop-shadow(0 0 6px #e8b44788);
+}
+.big .logo-coin, .big img.coin{
+  width: 40px !important;
+  height: 40px !important;
+  vertical-align: middle !important;
+  margin-right: 6px;
+}
+.tb .logo-coin, .tb img.coin{
+  width: 18px !important;
+  height: 18px !important;
+}
 </style>
 </head>
 <body>
@@ -736,14 +755,14 @@ input{background:#0c0c0c;border:1px solid #2a2a2a;border-radius:12px;font-family
       <div class="av" id="topAv">P</div>
       <div><b id="topName">Miner</b><small id="lvl">LEVEL 1</small></div>
     </div>
-    <div class="tb"><svg class="coin"><use href="#coin"/></svg><span id="tbal">0</span></div>
+    <div class="tb"><img class="coin logo-coin" src="logo.png" alt=""><span id="tbal">0</span></div>
   </div>
 
   <!-- MINE -->
   <section class="view on" id="v-mine">
     <div class="card bank">
       <small>Wallet balance (PIRATE)</small>
-      <div class="big"><svg class="coin"><use href="#coin"/></svg><span id="bal">0.0000</span></div>
+      <div class="big"><img class="coin logo-coin" src="logo.png" alt=""><span id="bal">0.0000</span></div>
       <div class="mined"><span>Mining now</span><b id="mined">0.0000</b></div>
       <div class="eq eqoff" id="eq"><i></i><i></i><i></i><i></i><i></i></div>
       <div class="pair">
@@ -836,7 +855,7 @@ input{background:#0c0c0c;border:1px solid #2a2a2a;border-radius:12px;font-family
       </div>
       <div style="flex:1;min-width:0">
         <b>Watch an ad</b><br>
-        <span class="rw">+<span id="adRw">50</span> <svg class="coin"><use href="#coin"/></svg></span>
+        <span class="rw">+<span id="adRw">50</span> <img class="coin logo-coin" src="logo.png" alt=""></span>
         <small class="mu" id="adInfo" style="display:block;margin-top:2px"></small>
       </div>
       <button class="sm" id="adBtn">Start</button>
@@ -851,7 +870,7 @@ input{background:#0c0c0c;border:1px solid #2a2a2a;border-radius:12px;font-family
   <section class="view" id="v-wallet">
     <div class="card bank">
       <small>TREASURE BALANCE</small>
-      <div class="big"><svg class="coin"><use href="#coin"/></svg><span id="wbal">0</span></div>
+      <div class="big"><img class="coin logo-coin" src="logo.png" alt=""><span id="wbal">0</span></div>
       <div class="pair">
         <div><b id="wSpd">0</b><span>PIRATE / day</span></div>
         <div><b id="wFr">0</b><span>active friends</span></div>
@@ -979,7 +998,7 @@ if (!tg || !tg.initData) $('#gate').style.display = 'grid';
 
 const fmt = (n, d = 0) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const COIN = '<svg class="coin"><use href="#coin"/></svg>';
+const COIN = '<img class="coin logo-coin" src="logo.png" alt="">';
 let D = null, t0 = 0, tc = null, wallet = null, tt, pick = 0;
 
 async function api(p, b) {
