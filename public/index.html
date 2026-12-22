@@ -899,18 +899,8 @@ body div[style*="position: absolute"][class*="ton"] {
       <button class="btn g" id="ciBtn" style="margin-top:4px">CLAIM TODAY</button>
     </div>
 
-    <h2 style="margin:16px 0 10px">Quests</h2>
-    <div class="tk" style="border-color:#2a4a38">
-      <div class="ico a" style="background:linear-gradient(145deg,#1a3a28,#0f2a1e);border:none">
-        <svg viewBox="0 0 24 24" fill="#3dd68c" width="20" height="20"><path d="M7 4l13 8-13 8z"/></svg>
-      </div>
-      <div style="flex:1;min-width:0">
-        <b>Watch an ad</b><br>
-        <span class="rw">+<span id="adRw">50</span> <img class="coin logo-coin" src="logo.png" alt=""></span>
-        <small class="mu" id="adInfo" style="display:block;margin-top:2px"></small>
-      </div>
-      <button class="sm" id="adBtn">Start</button>
-    </div>
+    <h2 style="margin:16px 0 10px">Channels</h2>
+    <p class="mu tiny" style="margin:-4px 0 10px">Join & claim +50 PIRATE every 24 hours</p>
     <div id="chList"></div>
   </section>
 
@@ -1275,28 +1265,7 @@ $('#verBtn').onclick = async () => {
 
 /* tasks */
 $('#ciBtn').onclick = () => run(() => api('/api/checkin', {}), 'Daily reward claimed ✓');
-$('#adBtn').onclick = async () => {
-  try {
-    const s = await api('/api/task/ad/start', {});
-    let t = s.seconds;
-    $('#adModal').classList.add('show');
-    $('#adSec').textContent = t + 's';
-    const iv = setInterval(async () => {
-      t--;
-      $('#adSec').textContent = Math.max(t, 0) + 's';
-      $('#adBar').style.width = (100 - t / s.seconds * 100) + '%';
-      if (t <= 0) {
-        clearInterval(iv);
-        await sleep(1200);
-        $('#adModal').classList.remove('show');
-        $('#adBar').style.width = '0';
-        run(() => api('/api/task/ad/claim', {}), 'Reward added');
-      }
-    }, 1000);
-  } catch (e) {
-    toast(e.message);
-  }
-};
+/* ad removed */
 $('#chList').onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -1361,19 +1330,22 @@ function draw() {
   $('#pTot').textContent = D.refs.total;
   $('#pAct').textContent = D.refs.active;
   $('#pSpd').textContent = fmt(D.rate);
-  $('#adRw').textContent = c.adReward;
-  $('#adInfo').textContent = `${D.ads.count}/${D.ads.limit} today`;
-  $('#adBtn').disabled = D.ads.count >= D.ads.limit;
-
-  $('#chList').innerHTML = c.channels.map((_, i) =>
-    `<div class="tk" style="border-color:${D.channelsDone[i] ? '#2a4a38' : '#2e2e2e'}">
+  
+  const cd = D.channelsData || (c.channels || []).map((_, i) => ({ done: !!(D.channelsDone && D.channelsDone[i]), left: 0 }));
+  $('#chList').innerHTML = (c.channels || []).map((_, i) => {
+    const row = cd[i] || { done: false, left: 0 };
+    const hrs = Math.ceil((row.left || 0) / 3600);
+    const btn = row.done
+      ? `<span class="done" style="color:#8b8b8b;font-weight:700;font-size:11px">${hrs}h left</span>`
+      : `<button class="sm" data-i="${i}" data-s="join">Join</button>`;
+    return `<div class="tk" style="border-color:${row.done ? '#2a4a38' : '#2e2e2e'}">
       <div class="ico" style="background:linear-gradient(145deg,#1a1508,#0a0a0a);border:1px solid #3d3018">
         <svg viewBox="0 0 24 24" fill="none" stroke="#e8b447" stroke-width="2" width="18" height="18"><path d="M21 5L2 12.5l7 1.5L12 21l9-16z"/></svg>
       </div>
-      <div style="flex:1"><b>Join channel ${i + 1}</b><br><span class="rw">+${c.channelReward} ${COIN}</span></div>
-      ${D.channelsDone[i] ? '<span class="done" style="color:#3dd68c;font-weight:800">✓</span>' : `<button class="sm" data-i="${i}" data-s="join">Join</button>`}
-    </div>`
-  ).join('');
+      <div style="flex:1"><b>Channel ${i + 1}</b><br><span class="rw">+${c.channelReward || 50} ${COIN} · every 24h</span></div>
+      ${btn}
+    </div>`;
+  }).join('');
 
   $('#wHist').innerHTML = D.withdrawals.length
     ? D.withdrawals.map(w =>
@@ -1392,7 +1364,7 @@ function draw() {
   $('#ciBtn').disabled = ci.doneToday;
   $('#ciBtn').textContent = ci.doneToday ? 'CHECKED IN ✓' : 'CLAIM TODAY';
   $('#tOpen').textContent =
-    ((ci.doneToday ? 0 : 1) + (D.ads.count < D.ads.limit ? 1 : 0) + D.channelsDone.filter(x => !x).length) + ' open';
+    ((ci.doneToday ? 0 : 1) + (D.channelsDone || []).filter(x => !x).length) + ' open';
 
   $('#wSpd').textContent = fmt(D.rate);
   $('#wFr').textContent = D.refs.active;
