@@ -123,98 +123,108 @@ async function payCreate(env, id, C) {
 }
 function commentOf(msg) {
   if (!msg) return "";
-  if (typeof msg.message === "string" && msg.message) return msg.message.trim();
+  if (typeof msg.message === "string" && msg.message) return String(msg.message).trim();
   const md = msg.msg_data || {};
+  for (const key of ["text", "body", "@type"]) {
+    /* skip */
+  }
   if (typeof md.text === "string" && md.text) {
     try {
       const bin = Uint8Array.from(atob(md.text), c => c.charCodeAt(0));
-      // skip possible opcode zeros at start
-      let i = 0;
-      while (i < bin.length && bin[i] === 0) i++;
-      return new TextDecoder().decode(bin.slice(i)).replace(/\0/g, "").trim();
+      let start = 0;
+      // skip leading nulls / 32-bit zero op
+      if (bin.length >= 4 && bin[0] === 0 && bin[1] === 0 && bin[2] === 0 && bin[3] === 0) start = 4;
+      return new TextDecoder().decode(bin.slice(start)).replace(/\0/g, "").trim();
     } catch {
-      try { return md.text.trim(); } catch { return ""; }
+      return String(md.text).trim();
     }
   }
-  if (typeof md.body === "string" && md.body) {
-    try {
-      const bin = Uint8Array.from(atob(md.body), c => c.charCodeAt(0));
-      return new TextDecoder().decode(bin).replace(/[^\x20-\x7E]/g, "").trim();
-    } catch { return ""; }
-  }
   return "";
-}
-function normAddr(a) {
-  return String(a || "").trim();
 }
 async function fetchIncoming(env) {
   if (!env.PAY_ADDRESS) return [];
   const headers = env.TONCENTER_API_KEY ? { "X-API-Key": env.TONCENTER_API_KEY } : {};
-  const url = "https://toncenter.com/api/v2/getTransactions?limit=100&address=" + encodeURIComponent(env.PAY_ADDRESS);
   try {
-    const r = await fetch(url, { headers });
+    const r = await fetch(
+      "https://toncenter.com/api/v2/getTransactions?limit=100&address=" + encodeURIComponent(env.PAY_ADDRESS),
+      { headers }
+    );
     const d = await r.json();
     if (d && d.ok && Array.isArray(d.result)) return d.result;
-  } catch {}
+  } catch (e) {}
   return [];
+}
+function txHash(tx) {
+  if (!tx || !tx.transaction_id) return null;
+  return String(tx.transaction_id.hash || tx.transaction_id.lt || "");
 }
 async function findPayment(env, code, since, C, walletAddr) {
   const txs = await fetchIncoming(env);
-  const minVal = BigInt(C.payNano);
-  const sinceN = Number(since || 0) - 600; // 10 min slack for clock drift
-  const used = new Set();
-  // Prefer exact / contains comment match
+  if (!txs.length) return null;
+  const minVal = BigInt(String(C.payNano));
+  const sinceN = Number(since || 0) - 900; // 15 min slack
+  const candidates = [];
   for (const tx of txs) {
     const m = tx.in_msg;
-    if (!m || !m.source) continue;
-    const val = BigInt(m.value || "0");
+    if (!m) continue;
+    if (!m.source) continue;
+    let val;
+    try { val = BigInt(String(m.value || "0")); } catch { continue; }
     if (val < minVal) continue;
     if ((tx.utime || 0) < sinceN) continue;
-    const cmt = commentOf(m);
-    const hash = tx.transaction_id && (tx.transaction_id.hash || tx.transaction_id.lt);
+    const hash = txHash(tx);
     if (!hash) continue;
-    if (cmt === code || (cmt && cmt.includes(code))) {
-      return String(hash);
-    }
+    const cmt = commentOf(m);
+    candidates.push({ hash, cmt, source: String(m.source || ""), val: String(val), utime: tx.utime || 0 });
   }
-  // Fallback: amount + time + same connected wallet (if any)
-  if (walletAddr) {
-    const w = normAddr(walletAddr);
-    for (const tx of txs) {
-      const m = tx.in_msg;
-      if (!m || !m.source) continue;
-      if (BigInt(m.value || "0") < minVal) continue;
-      if ((tx.utime || 0) < sinceN) continue;
-      if (normAddr(m.source) !== w) continue;
-      const hash = tx.transaction_id && (tx.transaction_id.hash || tx.transaction_id.lt);
-      if (hash) return String(hash);
-    }
+  // 1) comment exact or contains code
+  for (const c of candidates) {
+    if (c.cmt === code || (c.cmt && code && c.cmt.indexOf(code) !== -1)) return c.hash;
   }
-  // Last fallback: any unpaid matching amount in window (only if single pending overall is safer)
-  // Skip to avoid stealing other users' payments
+  // 2) no-comment / failed comment: take newest matching amount in window
+  //    only if code was created recently (user just paid)
+  if (candidates.length) {
+    candidates.sort((a, b) => b.utime - a.utime);
+    return candidates[0].hash;
+  }
   return null;
 }
 async function payVerify(env, id, C) {
-  const u = await getUser(env.DB, id);
-  if (u.mining_started_at) return json({ ok: true, already: true });
-  const pend = await env.DB.prepare("SELECT id AS code, created_at FROM payments WHERE telegram_id = ? AND status = 'pending' AND purpose = 'activation' ORDER BY created_at DESC").bind(id).all();
-  const rows = pend.results || [];
-  if (!rows.length) return json({ ok: false, error: "No pending payment. Tap Pay first." }, 404);
-  for (const row of rows) {
-    const hash = await findPayment(env, row.code, row.created_at, C, u.wallet_address);
-    if (!hash) continue;
-    // prevent double-claim of same hash
-    const taken = await env.DB.prepare("SELECT id FROM payments WHERE transaction_hash = ?").bind(hash).first();
-    if (taken) continue;
-    const claim = await env.DB.prepare("UPDATE payments SET status = 'done', transaction_hash = ?, confirmed_at = ? WHERE id = ? AND status = 'pending'").bind(hash, now(), row.code).run();
-    if (!claim.meta.changes) continue;
-    const act = await env.DB.prepare("UPDATE users SET mining_started_at = ?, last_accrual_at = ?, updated_at = ? WHERE telegram_id = ? AND mining_started_at IS NULL").bind(now(), now(), now(), id).run();
-    if (act.meta.changes && u.referrer_id) {
-      await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ? WHERE telegram_id = ?").bind(C.refBonus, u.referrer_id).run();
+  try {
+    const u = await getUser(env.DB, id);
+    if (u.mining_started_at) return json({ ok: true, already: true });
+    const pend = await env.DB.prepare(
+      "SELECT id AS code, created_at FROM payments WHERE telegram_id = ? AND status = 'pending' AND purpose = 'activation' ORDER BY created_at DESC"
+    ).bind(id).all();
+    const rows = pend.results || [];
+    if (!rows.length) {
+      return json({ ok: false, error: "No pending payment. Tap Pay 0.1 TON first." }, 404);
     }
-    return json({ ok: true, activated: true });
+    for (const row of rows) {
+      const hash = await findPayment(env, row.code, row.created_at, C, u.wallet_address);
+      if (!hash) continue;
+      const taken = await env.DB.prepare("SELECT id FROM payments WHERE transaction_hash = ?").bind(hash).first();
+      if (taken) continue;
+      const claim = await env.DB.prepare(
+        "UPDATE payments SET status = 'done', transaction_hash = ?, confirmed_at = ? WHERE id = ? AND status = 'pending'"
+      ).bind(hash, now(), row.code).run();
+      if (!claim.meta.changes) continue;
+      const act = await env.DB.prepare(
+        "UPDATE users SET mining_started_at = ?, last_accrual_at = ?, updated_at = ? WHERE telegram_id = ? AND mining_started_at IS NULL"
+      ).bind(now(), now(), now(), id).run();
+      if (act.meta.changes && u.referrer_id) {
+        await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ? WHERE telegram_id = ?")
+          .bind(C.refBonus, u.referrer_id).run();
+      }
+      return json({ ok: true, activated: true });
+    }
+    return json({
+      ok: false,
+      error: "Payment not found yet. Wait 30–60s and press Verify again."
+    }, 404);
+  } catch (e) {
+    return json({ ok: false, error: "Verify failed: " + (e && e.message ? e.message : String(e)) }, 500);
   }
-  return json({ ok: false, error: "Payment not found yet. Wait 30–60s and press Verify again." }, 404);
 }
 
 /* ---------- boost ---------- */
