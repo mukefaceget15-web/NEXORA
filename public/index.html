@@ -616,21 +616,31 @@ input{background:#0c0c0c;border:1px solid #2a2a2a;border-radius:12px;font-family
 .reactor.off .r1,.reactor.off .r2{animation-play-state:paused;opacity:.25}
 .core-face{
   position:relative;z-index:2;
-  width:88px;height:88px;border-radius:50%;
+  width:100px;height:100px;border-radius:50%;
   display:grid;place-items:center;
-  background:radial-gradient(circle at 35% 30%,#3d2a10,#120e06 70%);
-  border:2px solid #e8b44766;
-  box-shadow:0 0 28px #e8b44744, inset 0 0 20px #0008;
+  background:radial-gradient(circle at 40% 35%,#1a1a1a,#0a0a0a 70%);
+  border:2px solid #3d3018;
+  box-shadow:0 0 32px #e8b44733, inset 0 0 24px #000a;
+}
+.core-face .core-logo{
+  width:64px;height:64px;object-fit:contain;
+  display:block !important;
+  filter:drop-shadow(0 0 8px #e8b44766);
 }
 .reactor:not(.off) .core-face{
-  border-color:#f3cc6a;
-  box-shadow:0 0 40px #e8b44788, inset 0 0 20px #0006;
+  border-color:#e8b447;
+  box-shadow:0 0 48px #e8b44777, inset 0 0 20px #0008;
   animation:corepulse 2.6s ease-in-out infinite;
 }
-@keyframes corepulse{
-  50%{box-shadow:0 0 56px #e8b447cc, inset 0 0 20px #0006;transform:scale(1.04)}
+.reactor:not(.off) .core-logo{
+  filter:drop-shadow(0 0 14px #e8b447aa);
 }
-.reactor img{display:none !important}
+@keyframes corepulse{
+  50%{box-shadow:0 0 64px #e8b447bb, inset 0 0 20px #0006;transform:scale(1.05)}
+}
+.reactor > img{display:none !important}
+.reactor svg.doub{display:none !important}
+
 .reactor svg.doub{display:none !important}
 .lock{
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
@@ -696,7 +706,7 @@ input{background:#0c0c0c;border:1px solid #2a2a2a;border-radius:12px;font-family
           <g class="r2"><circle cx="100" cy="100" r="72" stroke="#f3cc6a" stroke-width="4" stroke-dasharray="60 24 12 24" stroke-linecap="round" opacity=".85"/></g>
         </svg>
         <div class="core-face">
-          <svg viewBox="0 0 64 64" width="72" height="72"><use href="#coin"/></svg>
+          <img src="logo.png" alt="" class="core-logo">
         </div>
       </div>
       <div class="lock">🔒</div>
