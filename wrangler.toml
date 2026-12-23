@@ -21,8 +21,3 @@ MINING_DAILY_RATE = "600"
 PAY_ADDRESS = "UQCgsuIkpTRmJUHHhqFtD9-2Ybi-5wLjXMaCkcIy8QVQYEn-"
 CHANNEL_1 = "@Piratemainr"
 CHANNEL_REWARD = "50"
-{
-  "url": "https://app.moneyad.click",
-  "name": "Pirate",
-  "iconUrl": "https://app.moneyad.click/icon.png?v=2"
-}
