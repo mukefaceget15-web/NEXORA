@@ -770,6 +770,9 @@ body div[style*="position: absolute"][class*="ton"] {
   z-index: 99999 !important;
 }
 .info{font-size:13px;line-height:1.5;color:var(--mu)}
+.hl{margin-top:10px;max-height:260px;overflow-y:auto}
+.hl p{display:flex;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #8a6d3b44;font-size:13px}
+.hl p.on{background:#e8b44733;font-weight:700}
 </style>
 </head>
 <body>
@@ -867,7 +870,8 @@ body div[style*="position: absolute"][class*="ton"] {
         <b id="sLv">1</b><small>level</small>
       </div>
     </div>
-    <div class="card info">ℹ️ You mine 600 PIRATE a day. Tap Claim to move it to your balance. If you do not claim for 24 hours, mining stops until you do.</div>
+    <div class="card"><h2>Holder level</h2><p class="mu tiny" id="hInfo"></p><button class="btn g" id="vfBtn" style="margin-top:10px">Verify wallet</button><div id="hList" class="hl"></div></div>
+  <div class="card info">ℹ️ You mine 600 PIRATE a day. Tap Claim to move it to your balance. If you do not claim for 24 hours, mining stops until you do.</div>
   </section>
 
 
@@ -912,7 +916,6 @@ body div[style*="position: absolute"][class*="ton"] {
 
   <!-- WALLET -->
   <section class="view" id="v-wallet">
-    <div class="card"><h2>Holder level</h2><p class="mu tiny" id="hInfo"></p><button class="btn g" id="vfBtn" style="margin-top:10px">Verify wallet</button></div>
     <button class="btn" id="swapBtn" style="margin-bottom:12px">Buy / Sell PIRATE</button>
     <div class="card info">ℹ️ Minimum withdrawal is 10,000 PIRATE. You can link only one wallet, and it cannot be changed later. A wallet cannot be shared between accounts.</div>
     <div class="card bank">
@@ -1288,6 +1291,14 @@ setInterval(() => {
   if (!D) return;
   $('#hInfo').textContent = `Hold 1,000 PIRATE to mine 900 a day. Every extra 500 adds 200 a day, up to 20,000. Your holder bonus: +${fmt(D.user.holderBonus)} a day. After buying more, tap Claim to update it.`;
   $('#vfBtn').style.display = D.user.walletVerified ? 'none' : 'block';
+  const mine = D.user.holderBonus, box = $('#hList');
+  if (box.dataset.v !== String(mine)) { // redraw only on change, so scrolling is not reset
+    box.dataset.v = mine;
+    box.innerHTML = Array.from({ length: 39 }, (_, i) => {
+      const extra = 300 + i * 200;
+      return `<p class="${extra === mine ? 'on' : ''}"><span>${fmt(1000 + i * 500)} PIRATE</span><b>${fmt(600 + extra)} / day</b></p>`;
+    }).join('');
+  }
 }, 1000);
 const SWAP = 'https://app.ston.fi/swap?chartVisible=false&ft=GRAM&tt=EQDCb2loMIB8YS53GEo2r2ggS9AW1Dz-zX_as4DtxXV1u8XY';
 $('#swapBtn').onclick = () => tg && tg.openLink ? tg.openLink(SWAP) : window.open(SWAP, '_blank');
