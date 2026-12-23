@@ -20,6 +20,9 @@ function cfg(env) {
 
 
 async function ensureSchema(db) {
+  for (const col of ["wallet_verified INTEGER NOT NULL DEFAULT 0", "holder_bonus REAL NOT NULL DEFAULT 0"]) {
+    try { await db.prepare("ALTER TABLE users ADD COLUMN " + col).run(); } catch (e) {}
+  }
   try {
     await db.prepare("ALTER TABLE users ADD COLUMN is_banned INTEGER NOT NULL DEFAULT 0").run();
   } catch (e) {}
@@ -95,6 +98,8 @@ export default {
       if (p === "/api/wallet/link" && m === "POST") return await walletLink(request, env, id);
       if (p === "/api/pay/create" && m === "POST") return await payCreate(env, id, C);
       if (p === "/api/pay/verify" && m === "POST") return await payVerify(env, id, C);
+      if (p === "/api/wallet/payload" && m === "GET") return json({ payload: await proofPayload(env, id, now() + 86400) });
+      if (p === "/api/wallet/verify" && m === "POST") return await walletVerify(request, env, id, C);
       if (p === "/api/claim" && m === "POST") { await checkpoint(env, id, C); return json(await state(env, id, C)); }
       if (p === "/api/boost" && m === "POST") return await boost(request, env, id, C);
       if (p === "/api/task/ad/start" && m === "POST") return await adStart(env, id, C);
@@ -111,7 +116,7 @@ export default {
 };
 
 /* ---------- ledger helpers ---------- */
-const rateOf = (u, C) => C.baseRate + (u.boost_spent || 0) / 1000 * C.boostPer1k;
+const rateOf = (u, C) => C.baseRate + (u.boost_spent || 0) / 1000 * C.boostPer1k + (u.holder_bonus || 0);
 // Mined but not yet claimed. Mining stops 24h after the last claim.
 function pendingOf(u, C) {
   if (!u.mining_started_at) return 0;
@@ -121,10 +126,15 @@ function pendingOf(u, C) {
 // Move accrued mining into the stored balance. Call before any balance change.
 // A single UPDATE, so parallel requests cannot credit the same seconds twice.
 async function checkpoint(env, id, C) {
+  const u = await getUser(env.DB, id);
+  const cur = await holderBonus(env, u); // null if the chain lookup failed
+  const locked = u.holder_bonus || 0;
+  // The bonus must be held at both ends of the period, so buying just before Claim does not pay backwards.
+  const used = cur === null ? locked : Math.min(locked, cur);
   const t = now();
-  const earned = "MIN(86400, MAX(0, ?1 - COALESCE(last_accrual_at, mining_started_at))) * (?2 + boost_spent / 1000.0 * ?3) / 86400.0";
-  await env.DB.prepare(`UPDATE users SET balance_pirate = balance_pirate + ${earned}, total_mined_pirate = total_mined_pirate + ${earned}, last_accrual_at = MAX(?1, COALESCE(last_accrual_at, 0)), updated_at = ?1 WHERE telegram_id = ?4 AND mining_started_at IS NOT NULL`)
-    .bind(t, C.baseRate, C.boostPer1k, id).run();
+  const earned = "MIN(86400, MAX(0, ?1 - COALESCE(last_accrual_at, mining_started_at))) * (?2 + boost_spent / 1000.0 * ?3 + ?5) / 86400.0";
+  await env.DB.prepare(`UPDATE users SET balance_pirate = balance_pirate + ${earned}, total_mined_pirate = total_mined_pirate + ${earned}, last_accrual_at = MAX(?1, COALESCE(last_accrual_at, 0)), holder_bonus = ?6, updated_at = ?1 WHERE telegram_id = ?4 AND mining_started_at IS NOT NULL`)
+    .bind(t, C.baseRate, C.boostPer1k, id, used, cur === null ? locked : cur).run();
 }
 async function state(env, id, C) {
   const u = await getUser(env.DB, id);
@@ -167,7 +177,7 @@ async function walletLink(request, env, id) {
   const b = await safeJson(request);
   if (!b || typeof b.address !== "string" || b.address.length > 128) return json({ error: "Invalid wallet address" }, 400);
   // One wallet per account and one account per wallet, checked in a single statement.
-  const r = await env.DB.prepare("UPDATE users SET wallet_address = ?1, updated_at = ?2 WHERE telegram_id = ?3 AND (IFNULL(wallet_address,'') IN ('', ?1)) AND NOT EXISTS (SELECT 1 FROM users WHERE wallet_address = ?1 AND telegram_id <> ?3)")
+  const r = await env.DB.prepare("UPDATE users SET wallet_verified = CASE WHEN wallet_address = ?1 THEN wallet_verified ELSE 0 END, wallet_address = ?1, updated_at = ?2 WHERE telegram_id = ?3 AND (IFNULL(wallet_address,'') IN ('', ?1)) AND NOT EXISTS (SELECT 1 FROM users WHERE wallet_address = ?1 AND telegram_id <> ?3)")
     .bind(b.address, now(), id).run();
   if (r.meta.changes) return json({ ok: true });
   const u = await getUser(env.DB, id);
@@ -405,6 +415,7 @@ async function upsertTelegramUser(db, u, startParam) {
 async function getUser(db, id) { return db.prepare("SELECT * FROM users WHERE telegram_id = ?").bind(id).first(); }
 function publicUser(u) {
   return {
+    walletVerified: Boolean(u.wallet_verified), holderBonus: u.holder_bonus || 0,
     telegramId: u.telegram_id, username: u.username, firstName: u.first_name, lastName: u.last_name,
     photoUrl: u.photo_url, walletAddress: u.wallet_address, miningActive: Boolean(u.mining_started_at)
   };
@@ -604,4 +615,67 @@ async function handleAdmin(request, env, url) {
   }
 
   return json({ error: "Unknown admin route" }, 404);
+}
+
+/* ---------- token holder levels ---------- */
+const TOKEN = "EQDCb2loMIB8YS53GEo2r2ggS9AW1Dz-zX_as4DtxXV1u8XY";
+// Extra PIRATE per day: 1000 held = +300 (900/day), each further 500 = +200, up to 20000 held.
+function holderExtra(held) {
+  if (held < 1000) return 0;
+  return 300 + Math.floor((Math.min(held, 20000) - 1000) / 500) * 200;
+}
+async function toncenter(env, url, init = {}) {
+  const headers = { "content-type": "application/json", ...(env.TONCENTER_API_KEY ? { "X-API-Key": env.TONCENTER_API_KEY } : {}) };
+  const r = await fetch("https://toncenter.com" + url, { ...init, headers });
+  if (!r.ok) throw new Error("toncenter " + r.status);
+  return r.json();
+}
+async function holderBonus(env, u) {
+  if (!u.wallet_verified || !u.wallet_address) return 0;
+  try {
+    const d = await toncenter(env, "/api/v3/jetton/wallets?limit=1&owner_address=" + encodeURIComponent(u.wallet_address) + "&jetton_address=" + (env.TOKEN_ADDRESS || TOKEN));
+    if (!Array.isArray(d.jetton_wallets)) return null;
+    const held = BigInt(d.jetton_wallets[0]?.balance || "0") / 10n ** BigInt(env.TOKEN_DECIMALS || 9);
+    return holderExtra(Number(held));
+  } catch (e) { console.error("holder lookup", e); return null; }
+}
+async function proofPayload(env, id, exp) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(env.TELEGRAM_BOT_TOKEN), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode("proof." + id + "." + exp));
+  return exp + "." + [...new Uint8Array(sig)].slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+// TON Connect ton_proof: the wallet signs our payload with its private key.
+async function checkProof(address, proof, publicKeyHex, host) {
+  if (proof.domain?.value !== host || Math.abs(now() - Number(proof.timestamp)) > 900) return false;
+  const enc = new TextEncoder();
+  const join = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+  const int = (v, len, little) => { const b = new DataView(new ArrayBuffer(len)); if (len === 8) b.setBigUint64(0, BigInt(v), little); else b.setInt32(0, v, little); return new Uint8Array(b.buffer); };
+  const hex = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16));
+  const sha = async b => new Uint8Array(await crypto.subtle.digest("SHA-256", b));
+  const [wc, hash] = address.split(":");
+  const domain = enc.encode(host);
+  const msg = join(enc.encode("ton-proof-item-v2/"), int(Number(wc), 4, false), hex(hash), int(domain.length, 4, true), domain, int(proof.timestamp, 8, true), enc.encode(proof.payload));
+  const full = await sha(join(new Uint8Array([255, 255]), enc.encode("ton-connect"), await sha(msg)));
+  const key = await crypto.subtle.importKey("raw", hex(publicKeyHex), { name: "Ed25519" }, false, ["verify"]);
+  return crypto.subtle.verify("Ed25519", key, Uint8Array.from(atob(proof.signature), c => c.charCodeAt(0)), full);
+}
+async function walletVerify(request, env, id, C) {
+  const b = await safeJson(request), address = String(b?.address || ""), proof = b?.proof;
+  if (!/^-?\d+:[0-9a-fA-F]{64}$/.test(address) || !proof?.payload) return json({ error: "Invalid proof" }, 400);
+  const exp = Number(proof.payload.split(".")[0]);
+  if (!(exp > now()) || proof.payload !== await proofPayload(env, id, exp)) return json({ error: "Proof expired, reconnect your wallet" }, 400);
+  const me = await getUser(env.DB, id);
+  if (me.wallet_address && me.wallet_address !== address) return json({ error: "Your account is already linked to another wallet" }, 409);
+  const d = await toncenter(env, "/api/v2/runGetMethod", { method: "POST", body: JSON.stringify({ address, method: "get_public_key", stack: [] }) });
+  if (!d.ok || d.result.exit_code !== 0) return json({ error: "Wallet is not active yet. Send one transaction from it, then retry." }, 400);
+  const pub = BigInt(d.result.stack[0][1]).toString(16).padStart(64, "0");
+  if (!await checkProof(address, proof, pub, new URL(request.url).host)) return json({ error: "Wallet verification failed" }, 400);
+  await checkpoint(env, id, C);
+  // The proven owner takes the address back from anyone who only typed it in.
+  await env.DB.prepare("UPDATE users SET wallet_address = NULL, wallet_verified = 0, holder_bonus = 0 WHERE wallet_address = ? AND telegram_id <> ?").bind(address, id).run();
+  await env.DB.prepare("UPDATE users SET wallet_address = ?, wallet_verified = 1 WHERE telegram_id = ?").bind(address, id).run();
+  const bonus = await holderBonus(env, { wallet_verified: 1, wallet_address: address });
+  await env.DB.prepare("UPDATE users SET holder_bonus = ? WHERE telegram_id = ?").bind(bonus || 0, id).run();
+  return json(await state(env, id, C));
 }
