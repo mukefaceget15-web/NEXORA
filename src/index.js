@@ -8,7 +8,7 @@ function cfg(env) {
     baseRate: num(env.MINING_DAILY_RATE, 600),
     boostPer1k: num(env.BOOST_PER_1K, 100),
     refBonus: num(env.REF_BONUS, 500),
-    minWithdraw: num(env.MIN_WITHDRAW, 1),
+    minWithdraw: num(env.MIN_WITHDRAW, 10000),
     adReward: num(env.AD_REWARD, 50),
     adLimit: num(env.AD_LIMIT, 5),
     adSeconds: num(env.AD_SECONDS, 10),
@@ -166,8 +166,12 @@ async function state(env, id, C) {
 async function walletLink(request, env, id) {
   const b = await safeJson(request);
   if (!b || typeof b.address !== "string" || b.address.length > 128) return json({ error: "Invalid wallet address" }, 400);
-  await env.DB.prepare("UPDATE users SET wallet_address = ?, updated_at = ? WHERE telegram_id = ?").bind(b.address, now(), id).run();
-  return json({ ok: true });
+  // One wallet per account and one account per wallet, checked in a single statement.
+  const r = await env.DB.prepare("UPDATE users SET wallet_address = ?1, updated_at = ?2 WHERE telegram_id = ?3 AND (IFNULL(wallet_address,'') IN ('', ?1)) AND NOT EXISTS (SELECT 1 FROM users WHERE wallet_address = ?1 AND telegram_id <> ?3)")
+    .bind(b.address, now(), id).run();
+  if (r.meta.changes) return json({ ok: true });
+  const u = await getUser(env.DB, id);
+  return json({ error: u.wallet_address ? "Your account is already linked to another wallet" : "This wallet is already used by another account" }, 409);
 }
 
 /* ---------- activation payment (0.1 TON, verified on-chain) ---------- */
