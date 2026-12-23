@@ -912,6 +912,7 @@ body div[style*="position: absolute"][class*="ton"] {
 
   <!-- WALLET -->
   <section class="view" id="v-wallet">
+    <div class="card"><h2>Holder level</h2><p class="mu tiny" id="hInfo"></p><button class="btn g" id="vfBtn" style="margin-top:10px">Verify wallet</button></div>
     <button class="btn" id="swapBtn" style="margin-bottom:12px">Buy / Sell PIRATE</button>
     <div class="card info">ℹ️ Minimum withdrawal is 10,000 PIRATE. You can link only one wallet, and it cannot be changed later. A wallet cannot be shared between accounts.</div>
     <div class="card bank">
@@ -1205,12 +1206,18 @@ try {
       root.style.zIndex = '50';
     }
   } catch (e) {}
+  askProof();
   tc.onStatusChange(w => {
     wallet = w;
     const a = w && w.account && w.account.address;
     $('#wAddr').textContent = a ? 'Connected: ' + a.slice(0, 6) + '…' + a.slice(-6) : 'No wallet connected.';
     draw();
-    if (a && tg && tg.initData) api('/api/wallet/link', { address: a }).catch(e => { toast(e.message); tc.disconnect(); });
+    const proof = w && w.connectItems && w.connectItems.tonProof && w.connectItems.tonProof.proof;
+    const fail = e => { toast(e.message); tc.disconnect(); };
+    if (a && tg && tg.initData) {
+      if (proof) run(() => api('/api/wallet/verify', { address: a, proof }), 'Wallet verified ✓').then(() => { if (!D || !D.user.walletVerified) tc.disconnect(); });
+      else api('/api/wallet/link', { address: a }).catch(fail);
+    }
   });
 } catch (e) {}
 
@@ -1263,6 +1270,25 @@ async function activate() {
   }
 }
 $('#actBtn').onclick = activate;
+async function askProof() {
+  if (!tc || !tg || !tg.initData) return;
+  tc.setConnectRequestParameters({ state: 'loading' });
+  try {
+    const { payload } = await api('/api/wallet/payload');
+    tc.setConnectRequestParameters({ state: 'ready', value: { tonProof: payload } });
+  } catch (e) { tc.setConnectRequestParameters(null); }
+}
+$('#vfBtn').onclick = async () => {
+  if (!tc) return;
+  if (tc.connected) await tc.disconnect();
+  await askProof();
+  tc.openModal();
+};
+setInterval(() => {
+  if (!D) return;
+  $('#hInfo').textContent = `Hold 1,000 PIRATE to mine 900 a day. Every extra 500 adds 200 a day, up to 20,000. Your holder bonus: +${fmt(D.user.holderBonus)} a day. After buying more, tap Claim to update it.`;
+  $('#vfBtn').style.display = D.user.walletVerified ? 'none' : 'block';
+}, 1000);
 const SWAP = 'https://app.ston.fi/swap?chartVisible=false&ft=GRAM&tt=EQDCb2loMIB8YS53GEo2r2ggS9AW1Dz-zX_as4DtxXV1u8XY';
 $('#swapBtn').onclick = () => tg && tg.openLink ? tg.openLink(SWAP) : window.open(SWAP, '_blank');
 $('#clBtn').onclick = () => run(() => api('/api/claim', {}), 'Claimed ✓');
