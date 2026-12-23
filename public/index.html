@@ -912,6 +912,7 @@ body div[style*="position: absolute"][class*="ton"] {
 
   <!-- WALLET -->
   <section class="view" id="v-wallet">
+    <button class="btn" id="swapBtn" style="margin-bottom:12px">Buy / Sell PIRATE</button>
     <div class="card info">ℹ️ Minimum withdrawal is 10,000 PIRATE. You can link only one wallet, and it cannot be changed later. A wallet cannot be shared between accounts.</div>
     <div class="card bank">
       <small>TREASURE BALANCE</small>
@@ -1262,6 +1263,8 @@ async function activate() {
   }
 }
 $('#actBtn').onclick = activate;
+const SWAP = 'https://app.ston.fi/swap?chartVisible=false&ft=GRAM&tt=EQDCb2loMIB8YS53GEo2r2ggS9AW1Dz-zX_as4DtxXV1u8XY';
+$('#swapBtn').onclick = () => tg && tg.openLink ? tg.openLink(SWAP) : window.open(SWAP, '_blank');
 $('#clBtn').onclick = () => run(() => api('/api/claim', {}), 'Claimed ✓');
 $('#payBtn').onclick = activate;
 $('#verBtn').onclick = async () => {
