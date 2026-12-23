@@ -769,6 +769,7 @@ body div[style*="position: absolute"][class*="ton"] {
   max-width: calc(100vw - 24px) !important;
   z-index: 99999 !important;
 }
+.info{font-size:13px;line-height:1.5;color:var(--mu)}
 </style>
 </head>
 <body>
@@ -866,11 +867,13 @@ body div[style*="position: absolute"][class*="ton"] {
         <b id="sLv">1</b><small>level</small>
       </div>
     </div>
+    <div class="card info">ℹ️ You mine 600 PIRATE a day. Tap Claim to move it to your balance. If you do not claim for 24 hours, mining stops until you do.</div>
   </section>
 
 
   <!-- TASKS -->
   <section class="view" id="v-tasks">
+    <div class="card info">ℹ️ Complete tasks to earn free PIRATE. Join the channel first, then tap the button to get your reward.</div>
     <div class="card hero" style="background:linear-gradient(145deg,#1a1508,#0e0e0e);border-color:#3d3018">
       <div class="mark">
         <svg viewBox="0 0 24 24" fill="none" stroke="#e8b447" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -909,6 +912,7 @@ body div[style*="position: absolute"][class*="ton"] {
 
   <!-- WALLET -->
   <section class="view" id="v-wallet">
+    <div class="card info">ℹ️ Minimum withdrawal is 10,000 PIRATE. You can link only one wallet, and it cannot be changed later. A wallet cannot be shared between accounts.</div>
     <div class="card bank">
       <small>TREASURE BALANCE</small>
       <div class="big"><img class="coin logo-coin" src="logo.png" alt=""><span id="wbal">0</span></div>
@@ -977,6 +981,7 @@ body div[style*="position: absolute"][class*="ton"] {
 
   <!-- PROFILE -->
   <section class="view" id="v-profile">
+    <div class="card info">ℹ️ Invite friends with your link. Your friend must verify their account (activate the miner with 0.1 TON) before you get the reward.</div>
     <div class="card me">
       <div class="av" id="pAv">N</div>
       <h1 id="pName"></h1>
@@ -993,7 +998,7 @@ body div[style*="position: absolute"][class*="ton"] {
       <div class="steps">
         <div><b>1</b>Share your link</div>
         <div><b>2</b>Friend joins</div>
-        <div><b>3</b>They activate: <span style="color:var(--g)">+<span id="refB"></span></span></div>
+        <div><b>3</b>Friend verifies: <span style="color:var(--g)">+<span id="refB"></span></span></div>
       </div>
       <div class="link">
         <input type="text" id="refLink" readonly>
@@ -1204,7 +1209,7 @@ try {
     const a = w && w.account && w.account.address;
     $('#wAddr').textContent = a ? 'Connected: ' + a.slice(0, 6) + '…' + a.slice(-6) : 'No wallet connected.';
     draw();
-    if (a && tg && tg.initData) api('/api/wallet/link', { address: a }).catch(() => {});
+    if (a && tg && tg.initData) api('/api/wallet/link', { address: a }).catch(e => { toast(e.message); tc.disconnect(); });
   });
 } catch (e) {}
 
