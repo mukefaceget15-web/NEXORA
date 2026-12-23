@@ -15,6 +15,7 @@ database_name = "pirate-db"
 database_id = "7d231ee9-c10d-4970-a01d-9bd6e8f3f6cf"
 
 [vars]
+MIN_WITHDRAW = "10000"
 APP_NAME = "PIRATE"
 MINING_DAILY_RATE = "600"
 PAY_ADDRESS = "UQCgsuIkpTRmJUHHhqFtD9-2Ybi-5wLjXMaCkcIy8QVQYEn-"
