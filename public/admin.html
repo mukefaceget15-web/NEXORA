@@ -470,7 +470,7 @@ async function loadWd() {
         <td class="mono">#${w.id}</td>
         <td>${esc(name)}<div class="mono" style="color:var(--mu)">${w.telegram_id}</div></td>
         <td><b>${fmt(w.amount)}</b></td>
-        <td class="mono" style="max-width:120px;overflow:hidden;text-overflow:ellipsis">${esc(w.wallet_address || '')}</td>
+        <td class="mono" data-copy="${esc(w.wallet_address || '')}" title="کپی" style="min-width:180px;word-break:break-all;cursor:pointer">${esc(w.wallet_address || '')} 📋</td>
         <td><span class="badge ${badge}">${w.status}</span></td>
         <td>${ago(w.created_at)}</td>
         <td style="white-space:nowrap">${actions}</td>
@@ -489,6 +489,11 @@ async function loadWd() {
   } catch (e) { toast(e.message); }
 }
 $('#wdReload').onclick = loadWd;
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-copy]');
+  if (c) navigator.clipboard.writeText(c.dataset.copy).then(() => toast('آدرس کپی شد'), () => toast('کپی نشد'));
+});
+window.addEventListener('unhandledrejection', e => toast(e.reason?.message || 'خطا'));
 $('#wdStatus').onchange = loadWd;
 
 async function loadPay() {
