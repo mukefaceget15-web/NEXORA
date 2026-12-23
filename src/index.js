@@ -586,8 +586,9 @@ async function handleAdmin(request, env, url) {
         .bind(now(), id).run();
     } else {
       // refund
-      await env.DB.prepare("UPDATE withdrawals SET status = 'rejected', processed_at = ? WHERE id = ? AND status = 'pending'")
+      const done = await env.DB.prepare("UPDATE withdrawals SET status = 'rejected', processed_at = ? WHERE id = ? AND status = 'pending'")
         .bind(now(), id).run();
+      if (!done.meta.changes) return json({ error: "Already processed" }, 409);
       await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ?, updated_at = ? WHERE telegram_id = ?")
         .bind(row.amount, now(), row.telegram_id).run();
     }
