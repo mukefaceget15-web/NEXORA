@@ -1192,7 +1192,7 @@ $('#shBtn').onclick = () => {
 /* wallet */
 try {
   tc = new TON_CONNECT_UI.TonConnectUI({
-    manifestUrl: location.origin + '/tonconnect-manifest.json',
+    manifestUrl: location.origin + '/tonconnect-manifest.json?v=2',
     buttonRootId: 'tcRoot',
     uiPreferences: { borderRadius: 'm' },
     actionsConfiguration: { twaReturnUrl: window.location.href }
