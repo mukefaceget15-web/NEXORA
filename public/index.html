@@ -870,9 +870,48 @@ body div[style*="position: absolute"][class*="ton"] {
 .boot-foot span{color:#9a9a9a;animation:bootDots 1.2s steps(4,end) infinite}
 @keyframes bootDots{0%{opacity:.4}50%{opacity:1}100%{opacity:.4}}
 
+
+/* Ban screen */
+#banScreen{
+  position:fixed;inset:0;z-index:300;display:none;place-items:center;
+  background:radial-gradient(ellipse at 50% 40%,#2a0a10 0%,#0a0506 55%,#050303 100%);
+  padding:24px;text-align:center;
+}
+#banScreen.on{display:grid}
+.ban-x{
+  width:110px;height:110px;margin:0 auto 18px;border-radius:50%;
+  border:3px solid #ff5c6a;display:grid;place-items:center;
+  box-shadow:0 0 40px #ff5c6a55, inset 0 0 30px #ff5c6a22;
+  animation:banPulse 1.8s ease-in-out infinite;
+}
+@keyframes banPulse{0%,100%{transform:scale(1);box-shadow:0 0 30px #ff5c6a44}50%{transform:scale(1.05);box-shadow:0 0 50px #ff5c6a88}}
+.ban-x svg{width:52px;height:52px}
+.ban-title{font-size:24px;font-weight:800;color:#ff8a95;margin:0 0 8px}
+.ban-sub{color:#9a9a9a;font-size:13px;margin:0 0 16px}
+.ban-reason{
+  max-width:320px;margin:0 auto;padding:14px 16px;border-radius:14px;
+  background:#1a0c10;border:1px solid #4a2028;color:#f3efe6;font-size:14px;line-height:1.6;
+}
+.ban-foot{margin-top:20px;font-size:11px;color:#6a6a6a}
+
 </style>
 </head>
 <body>
+
+
+<div id="banScreen">
+  <div>
+    <div class="ban-x">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#ff5c6a" stroke-width="2.6" stroke-linecap="round">
+        <circle cx="12" cy="12" r="10"/><path d="M8 8l8 8M16 8l-8 8"/>
+      </svg>
+    </div>
+    <h1 class="ban-title">حساب مسدود شد</h1>
+    <p class="ban-sub">Account suspended</p>
+    <div class="ban-reason" id="banReason">—</div>
+    <p class="ban-foot">اگر فکر می‌کنید اشتباه شده با پشتیبانی تماس بگیرید.</p>
+  </div>
+</div>
 
 <div id="boot">
   <div class="boot-box">
@@ -1212,6 +1251,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const COIN = '<img class="coin logo-coin" src="logo.png" alt="">';
 let D = null, t0 = 0, tc = null, wallet = null, tt, pick = 0;
 
+function showBan(reason) {
+  const el = document.getElementById('banScreen');
+  if (!el) return;
+  document.getElementById('banReason').textContent = reason || 'Account suspended by admin';
+  el.classList.add('on');
+  try { document.getElementById('boot')?.classList.add('hide'); } catch (e) {}
+  try { document.querySelector('.app')?.style && (document.querySelector('.app').style.display = 'none'); } catch (e) {}
+}
 async function api(p, b) {
   const r = await fetch(p, {
     method: b === undefined ? 'GET' : 'POST',
@@ -1222,7 +1269,13 @@ async function api(p, b) {
     body: b === undefined ? undefined : JSON.stringify(b)
   });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || 'Something went wrong');
+  if (!r.ok) {
+    if (d && d.banned) {
+      showBan(d.reason);
+      throw new Error(d.reason || 'Banned');
+    }
+    throw new Error(d.error || 'Something went wrong');
+  }
   return d;
 }
 
