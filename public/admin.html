@@ -224,12 +224,16 @@ tr:hover td{background:#161616}
     <section id="tab-live" hidden>
       <div class="topbar"><h2>واریز زنده (انیمیشن)</h2></div>
       <div class="card">
-        <div class="row" style="justify-content:space-between;margin-bottom:12px">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px;flex-wrap:wrap">
           <h3 style="margin:0">واریز زنده</h3>
-          <button class="btn r" id="livePower">⏹ خاموش</button>
+          <div class="row" style="margin:0;gap:8px">
+            <button class="btn o" id="liveStreamBtn">⏸ قطع واریز</button>
+            <button class="btn r" id="livePower">🙈 مخفی کردن لیست</button>
+          </div>
         </div>
         <p style="color:var(--mu);font-size:13px;line-height:1.7;margin-bottom:14px">
-          با دکمه بالا کامل خاموش/روشن می‌شود. شدت فقط وقتی روشن است اثر دارد.
+          <b style="color:var(--gold2)">قطع واریز</b>: جریان جدید متوقف می‌شود ولی لیست می‌ماند.<br/>
+          <b style="color:var(--gold2)">مخفی کردن لیست</b>: کل باکس LIVE از کیف‌پول کاربران حذف می‌شود.
         </p>
         <h3>شدت نمایش (۰ تا ۱۰۰)</h3>
         <p style="color:var(--mu);font-size:13px;line-height:1.7;margin-bottom:14px">
@@ -555,7 +559,30 @@ $('#payReload').onclick = loadPay;
 
 
 
+
 let liveSavedIntensity = 60;
+function paintLiveBtns(d) {
+  const en = d.enabled !== false;
+  const paused = !!d.paused;
+  const power = document.getElementById('livePower');
+  const stream = document.getElementById('liveStreamBtn');
+  if (power) {
+    if (!en) { power.textContent = '👁 نمایش لیست'; power.className = 'btn s'; }
+    else { power.textContent = '🙈 مخفی کردن لیست'; power.className = 'btn r'; }
+  }
+  if (stream) {
+    if (paused) { stream.textContent = '▶ ادامه واریز'; stream.className = 'btn s'; }
+    else { stream.textContent = '⏸ قطع واریز'; stream.className = 'btn o'; }
+    stream.disabled = !en;
+  }
+  const st = document.getElementById('liveStatus');
+  if (st) {
+    if (!en) st.textContent = 'وضعیت: لیست مخفی است (کاربران نمی‌بینند)';
+    else if (paused) st.textContent = 'وضعیت: لیست نمایان · جریان واریز قطع';
+    else st.textContent = 'وضعیت: فعال · شدت ' + (d.intensity || 0);
+  }
+}
+
 function paintLivePower(v) {
   const btn = document.getElementById('livePower');
   if (!btn) return;
@@ -568,7 +595,7 @@ async function loadLive() {
     const v = Math.max(0, Math.min(100, Number(d.intensity) || 0));
     $('#liveRange').value = v;
     $('#liveVal').textContent = v;
-    if (v > 0) liveSavedIntensity = v; paintLivePower(v); $('#liveStatus').textContent = v <= 0 ? 'وضعیت: خاموش' : ('وضعیت: روشن · شدت ' + v);
+    if (v > 0) liveSavedIntensity = v; paintLiveBtns(d);
   } catch (e) { toast(e.message); }
 }
 $('#liveRange').oninput = () => { $('#liveVal').textContent = $('#liveRange').value; };
@@ -592,23 +619,24 @@ const livePowerBtn = document.getElementById('livePower');
 if (livePowerBtn) livePowerBtn.onclick = async () => {
   try {
     const cur = await api('/api/admin/livefeed');
-    const on = Number(cur.intensity) > 0;
-    if (on) {
-      liveSavedIntensity = Number(cur.intensity) || liveSavedIntensity;
-      await api('/api/admin/livefeed', { intensity: 0 });
-      paintLivePower(0);
-      toast('واریز زنده خاموش شد');
-      document.getElementById('liveStatus').textContent = 'وضعیت: خاموش';
-    } else {
-      const intensity = Math.max(1, Number(document.getElementById('liveRange').value) || liveSavedIntensity || 60);
-      const d = await api('/api/admin/livefeed', { intensity });
-      liveSavedIntensity = d.intensity;
-      paintLivePower(d.intensity);
-      toast('واریز زنده روشن شد');
-      document.getElementById('liveStatus').textContent = 'وضعیت: روشن · شدت ' + d.intensity;
-    }
+    const en = cur.enabled !== false;
+    // hide entire list vs show
+    const d = await api('/api/admin/livefeed', { enabled: !en });
+    paintLiveBtns(d);
+    toast(!en ? 'لیست زنده نمایش داده می‌شود' : 'لیست زنده مخفی شد');
   } catch (e) { toast(e.message); }
 };
+const liveStreamBtn = document.getElementById('liveStreamBtn');
+if (liveStreamBtn) liveStreamBtn.onclick = async () => {
+  try {
+    const cur = await api('/api/admin/livefeed');
+    const paused = !cur.paused;
+    const d = await api('/api/admin/livefeed', { paused });
+    paintLiveBtns(d);
+    toast(paused ? 'جریان واریز قطع شد' : 'جریان واریز ادامه یافت');
+  } catch (e) { toast(e.message); }
+};
+
 
 $('#modal').onclick = e => { if (e.target === $('#modal')) $('#modal').classList.remove('on'); };
 </script>
