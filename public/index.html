@@ -815,7 +815,7 @@ body div[style*="position: absolute"][class*="ton"] {
 }
 .live-item .meta{flex:1;min-width:0}
 .live-item .meta b{display:block;font-size:12px;color:#f3efe6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.live-item .meta small{font-size:10px;color:#8b8b8b}
+.live-item .meta small{font-size:10px;color:#8b8b8b;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .live-item .amt{
   font-weight:800;font-size:13px;color:#3dd68c;font-variant-numeric:tabular-nums;
   text-shadow:0 0 12px #3dd68c55;white-space:nowrap;
@@ -1414,22 +1414,41 @@ $('#wBtn').onclick = () => {
 
 
 /* Live deposit feed (intensity 0-100 from admin) */
-const LIVE_NAMES = ['Alex','Nova','Rex','Mira','Kai','Luna','Omar','Sina','Ava','Leo','Nika','Ari','Sam','Zoe','Max','Ira','Yas','Bob','Kim','Rio'];
-let liveTimer = null, liveBigTimer = null, liveIntensity = 60;
+const LIVE_FAKE = ['Alex','Nova','Rex','Mira','Kai','Luna','Omar','Sina','Ava','Leo','Nika','Ari','Sam','Zoe','Max','Ira','Yas','Bob','Kim','Rio','Pari','Nima','Daria','Arta','Hadi'];
+let liveTimer = null, liveBigTimer = null, liveIntensity = 60, liveNamesPool = [];
 
 function liveRand(a, b) { return a + Math.random() * (b - a); }
 function liveAmt() {
-  // 10000 .. 11000 with nice steps
-  return Math.round(liveRand(10000, 11000) / 10) * 10;
+  // strictly 10,000 .. 11,000
+  return Math.floor(10000 + Math.random() * 1001);
 }
 function liveFmt(n) {
   return Number(n).toLocaleString('en-US');
 }
+function maskName(raw) {
+  const s = String(raw || 'User').replace(/^@/, '').trim() || 'User';
+  if (s.length <= 3) return s[0] + '••';
+  return s.slice(0, Math.min(4, s.length)) + '••' + s.slice(-1);
+}
 function liveName() {
-  const n = LIVE_NAMES[Math.floor(Math.random() * LIVE_NAMES.length)];
-  return n + '••••' + Math.floor(liveRand(10, 99));
+  // ~70% real users from bot, ~30% generated
+  const useReal = liveNamesPool.length && Math.random() < 0.7;
+  if (useReal) {
+    const n = liveNamesPool[Math.floor(Math.random() * liveNamesPool.length)];
+    return maskName(n);
+  }
+  const n = LIVE_FAKE[Math.floor(Math.random() * LIVE_FAKE.length)];
+  return n + '••' + Math.floor(liveRand(10, 99));
 }
 
+function liveWhen() {
+  const agoSec = Math.floor(Math.random() * 7200);
+  const d = new Date(Date.now() - agoSec * 1000);
+  const pad = n => String(n).padStart(2, '0');
+  const date = pad(d.getMonth() + 1) + '/' + pad(d.getDate());
+  const time = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  return date + ' · ' + time;
+}
 function pushLiveItem() {
   const rail = $('#liveRail');
   if (!rail) return;
@@ -1437,8 +1456,9 @@ function pushLiveItem() {
   const el = document.createElement('div');
   el.className = 'live-item';
   const name = liveName();
-  el.innerHTML = `<div class="av">${name[0]}</div>
-    <div class="meta"><b>${name}</b><small>just deposited</small></div>
+  const when = liveWhen();
+  el.innerHTML = `<div class="av">${(name[0] || 'P').toUpperCase()}</div>
+    <div class="meta"><b>${name}</b><small>${when}</small></div>
     <div class="amt">+${liveFmt(amt)}<em>PIRATE</em></div>`;
   rail.insertBefore(el, rail.firstChild);
   while (rail.children.length > 8) rail.removeChild(rail.lastChild);
@@ -1460,8 +1480,9 @@ function tickLiveBig() {
   requestAnimationFrame(frame);
 }
 
-function startLiveFeed(intensity) {
+function startLiveFeed(intensity, names) {
   liveIntensity = Math.max(0, Math.min(100, Number(intensity) || 0));
+  if (Array.isArray(names) && names.length) liveNamesPool = names.slice();
   const box = $('#liveFeed');
   if (!box) return;
   clearInterval(liveTimer);
@@ -1471,13 +1492,13 @@ function startLiveFeed(intensity) {
     return;
   }
   box.hidden = false;
-  // interval: 100 → ~1.2s, 50 → ~2.8s, 10 → ~6s
   const gap = Math.max(900, 7000 - liveIntensity * 55);
   const bigGap = Math.max(1200, 5000 - liveIntensity * 30);
-  // seed a few
   const rail = $('#liveRail');
-  if (rail && !rail.children.length) {
-    for (let i = 0; i < 4; i++) pushLiveItem();
+  if (rail) {
+    // refresh seed so real names show up
+    rail.innerHTML = '';
+    for (let i = 0; i < 5; i++) pushLiveItem();
   }
   liveTimer = setInterval(pushLiveItem, gap);
   liveBigTimer = setInterval(tickLiveBig, bigGap);
@@ -1513,7 +1534,7 @@ function draw() {
   const _bs = $('#bSpd'); if (_bs) _bs.textContent = fmt(D.rate);
   const _pk = $('#per1k'); if (_pk) _pk.textContent = fmt(c.boostPer1k);
   $('#refB').textContent = fmt(c.refBonus);
-  try { startLiveFeed(D.config && D.config.liveFeedIntensity); } catch (e) {}
+  try { startLiveFeed(D.config && D.config.liveFeedIntensity, D.config && D.config.liveFeedNames); } catch (e) {}
   $('#wMin').textContent = fmt(c.minWithdraw);
   const _arc = $('#arc'); if (_arc) _arc.style.strokeDashoffset = 298 * (1 - Math.min(1, (D.rate - BASE) / (BASE * 4) + .04));
 
