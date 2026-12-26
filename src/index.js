@@ -100,7 +100,6 @@ export default {
       if (p === "/api/pay/verify" && m === "POST") return await payVerify(env, id, C);
       if (p === "/api/wallet/payload" && m === "GET") return json({ payload: await proofPayload(env, id, now() + 86400) });
       if (p === "/api/wallet/verify" && m === "POST") return await walletVerify(request, env, id, C);
-      if (p === "/api/payouts" && m === "GET") return json(await payouts(env, true));
       if (p === "/api/claim" && m === "POST") { await checkpoint(env, id, C); return json(await state(env, id, C)); }
       if (p === "/api/boost" && m === "POST") return await boost(request, env, id, C);
       if (p === "/api/task/ad/start" && m === "POST") return await adStart(env, id, C);
@@ -462,25 +461,6 @@ async function handleAdmin(request, env, url) {
   const m = request.method;
   const C = cfg(env);
 
-  if (p === "/api/admin/payouts" && m === "GET") return json(await payouts(env, false));
-  if (p === "/api/admin/payout" && m === "POST") {
-    const b = await safeJson(request);
-    const wallet = String(b?.wallet || "").trim(), amount = Number(b?.amount);
-    const hash = (String(b?.tx || "").match(/[0-9a-fA-F]{64}/) || [""])[0].toLowerCase();
-    const manual = !String(b?.tx || "").trim();
-    if (!/^[A-Za-z0-9_\-:]{40,80}$/.test(wallet) || !(amount > 0) || (!manual && !hash)) return json({ error: "آدرس، مقدار یا لینک تراکنش درست نیست" }, 400);
-    const d = manual ? null : await toncenter(env, "/api/v3/transactions?limit=1&hash=" + hash);
-    if (d && !d.transactions?.length) return json({ error: "این تراکنش در شبکه پیدا نشد" }, 400);
-    await payouts(env, false);
-    const r = await env.DB.prepare("INSERT OR IGNORE INTO payouts (wallet, amount, tx_hash, created_at) VALUES (?, ?, ?, ?)").bind(wallet, amount, manual ? "manual-" + crypto.randomUUID() : hash, now()).run();
-    return r.meta.changes ? json({ ok: true }) : json({ error: "این تراکنش قبلاً ثبت شده" }, 409);
-  }
-  if (p === "/api/admin/payout-delete" && m === "POST") {
-    const b = await safeJson(request);
-    await env.DB.prepare("DELETE FROM payouts WHERE id = ?").bind(Number(b?.id)).run();
-    return json({ ok: true });
-  }
-
   if (p === "/api/admin/stats" && m === "GET") {
     const users = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
     const active = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE mining_started_at IS NOT NULL").first();
@@ -698,13 +678,4 @@ async function walletVerify(request, env, id, C) {
   const bonus = await holderBonus(env, { wallet_verified: 1, wallet_address: address });
   await env.DB.prepare("UPDATE users SET holder_bonus = ? WHERE telegram_id = ?").bind(bonus || 0, id).run();
   return json(await state(env, id, C));
-}
-
-/* ---------- payouts entered by the admin, each tied to a real transaction ---------- */
-async function payouts(env, mask) {
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS payouts (id INTEGER PRIMARY KEY AUTOINCREMENT, wallet TEXT NOT NULL, amount REAL NOT NULL, tx_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)").run();
-  const r = await env.DB.prepare("SELECT * FROM payouts ORDER BY id DESC LIMIT 20").all();
-  const t = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN tx_hash NOT LIKE 'manual-%' THEN amount END), 0) AS total, COALESCE(SUM(CASE WHEN tx_hash LIKE 'manual-%' THEN amount END), 0) AS manual FROM payouts").first();
-  const items = (r.results || []).map(x => mask ? { ...x, wallet: x.wallet.slice(0, 5) + "…" + x.wallet.slice(-4) } : x);
-  return { items, count: t.n, total: t.total, manual: t.manual };
 }
