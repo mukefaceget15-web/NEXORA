@@ -773,6 +773,65 @@ body div[style*="position: absolute"][class*="ton"] {
 .hl{margin-top:10px;max-height:260px;overflow-y:auto}
 .hl p{display:flex;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #8a6d3b44;font-size:13px}
 .hl p.on{background:#e8b44733;font-weight:700}
+
+/* Live deposits ticker */
+.live-feed{
+  position:relative;overflow:hidden;border-radius:18px;
+  background:radial-gradient(ellipse at 30% 0%,#1a1508 0%,#0c0c0c 55%,#080808 100%);
+  border:1px solid #2a2410;padding:14px 12px 10px;margin-bottom:12px;
+}
+.live-feed::before{
+  content:"";position:absolute;inset:-40% -20%;
+  background:conic-gradient(from 0deg,transparent,#e8b44722,transparent 40%);
+  animation:liveSpin 12s linear infinite;pointer-events:none;
+}
+@keyframes liveSpin{to{transform:rotate(360deg)}}
+.live-feed-head{
+  position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:10px;padding:0 4px;
+}
+.live-feed-head b{font-size:13px;letter-spacing:.04em;color:#f3cc6a}
+.live-feed-head .pulse-dot{
+  width:8px;height:8px;border-radius:50%;background:#3dd68c;
+  box-shadow:0 0 10px #3dd68caa;animation:livePulse 1.4s ease-in-out infinite;
+}
+@keyframes livePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.7)}}
+.live-feed-rail{
+  position:relative;z-index:2;height:148px;overflow:hidden;
+  mask-image:linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent);
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent);
+}
+.live-feed-rail.paused .live-item{animation-play-state:paused}
+.live-item{
+  display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:6px;
+  border-radius:12px;background:linear-gradient(90deg,#14110aee,#0e0e0ecc);
+  border:1px solid #2e2818;animation:liveIn .55s ease both;
+}
+@keyframes liveIn{from{opacity:0;transform:translateY(-14px) scale(.96)}to{opacity:1;transform:none}}
+.live-item .av{
+  width:34px;height:34px;border-radius:50%;flex:none;
+  background:linear-gradient(145deg,#3d3018,#1a1508);border:1px solid #e8b44755;
+  display:grid;place-items:center;font-size:11px;font-weight:800;color:#f3cc6a;
+}
+.live-item .meta{flex:1;min-width:0}
+.live-item .meta b{display:block;font-size:12px;color:#f3efe6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live-item .meta small{font-size:10px;color:#8b8b8b}
+.live-item .amt{
+  font-weight:800;font-size:13px;color:#3dd68c;font-variant-numeric:tabular-nums;
+  text-shadow:0 0 12px #3dd68c55;white-space:nowrap;
+}
+.live-item .amt em{font-style:normal;font-size:10px;color:#8b8b8b;margin-left:3px}
+.live-hero{
+  position:relative;z-index:2;margin-top:8px;text-align:center;padding:8px 0 2px;
+}
+.live-hero .big-num{
+  font-size:28px;font-weight:800;letter-spacing:.02em;
+  background:linear-gradient(180deg,#fff6d0,#e8b447);-webkit-background-clip:text;
+  background-clip:text;color:transparent;font-variant-numeric:tabular-nums;
+  filter:drop-shadow(0 0 16px #e8b44766);
+}
+.live-hero small{display:block;font-size:10px;color:#8b8b8b;margin-top:2px;letter-spacing:.08em;text-transform:uppercase}
+
 </style>
 </head>
 <body>
@@ -926,6 +985,19 @@ body div[style*="position: absolute"][class*="ton"] {
         <div><b id="wFr">0</b><span>active friends</span></div>
       </div>
     </div>
+
+    <div class="live-feed" id="liveFeed" hidden>
+      <div class="live-feed-head">
+        <b>⚡ LIVE DEPOSITS</b>
+        <span class="pulse-dot"></span>
+      </div>
+      <div class="live-hero">
+        <div class="big-num" id="liveBig">10,450</div>
+        <small>PIRATE flowing now</small>
+      </div>
+      <div class="live-feed-rail" id="liveRail"></div>
+    </div>
+
 
     <div class="card">
       <div class="row" style="margin-bottom:12px">
@@ -1340,6 +1412,78 @@ $('#wBtn').onclick = () => {
   $('#wAmt').value = '';
 };
 
+
+/* Live deposit feed (intensity 0-100 from admin) */
+const LIVE_NAMES = ['Alex','Nova','Rex','Mira','Kai','Luna','Omar','Sina','Ava','Leo','Nika','Ari','Sam','Zoe','Max','Ira','Yas','Bob','Kim','Rio'];
+let liveTimer = null, liveBigTimer = null, liveIntensity = 60;
+
+function liveRand(a, b) { return a + Math.random() * (b - a); }
+function liveAmt() {
+  // 10000 .. 11000 with nice steps
+  return Math.round(liveRand(10000, 11000) / 10) * 10;
+}
+function liveFmt(n) {
+  return Number(n).toLocaleString('en-US');
+}
+function liveName() {
+  const n = LIVE_NAMES[Math.floor(Math.random() * LIVE_NAMES.length)];
+  return n + '••••' + Math.floor(liveRand(10, 99));
+}
+
+function pushLiveItem() {
+  const rail = $('#liveRail');
+  if (!rail) return;
+  const amt = liveAmt();
+  const el = document.createElement('div');
+  el.className = 'live-item';
+  const name = liveName();
+  el.innerHTML = `<div class="av">${name[0]}</div>
+    <div class="meta"><b>${name}</b><small>just deposited</small></div>
+    <div class="amt">+${liveFmt(amt)}<em>PIRATE</em></div>`;
+  rail.insertBefore(el, rail.firstChild);
+  while (rail.children.length > 8) rail.removeChild(rail.lastChild);
+}
+
+function tickLiveBig() {
+  const el = $('#liveBig');
+  if (!el) return;
+  const target = liveAmt();
+  const start = Number(String(el.textContent).replace(/,/g, '')) || 10500;
+  const t0 = performance.now();
+  const dur = 700;
+  function frame(t) {
+    const p = Math.min(1, (t - t0) / dur);
+    const ease = 1 - Math.pow(1 - p, 3);
+    el.textContent = liveFmt(Math.round(start + (target - start) * ease));
+    if (p < 1) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+function startLiveFeed(intensity) {
+  liveIntensity = Math.max(0, Math.min(100, Number(intensity) || 0));
+  const box = $('#liveFeed');
+  if (!box) return;
+  clearInterval(liveTimer);
+  clearInterval(liveBigTimer);
+  if (liveIntensity <= 0) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  // interval: 100 → ~1.2s, 50 → ~2.8s, 10 → ~6s
+  const gap = Math.max(900, 7000 - liveIntensity * 55);
+  const bigGap = Math.max(1200, 5000 - liveIntensity * 30);
+  // seed a few
+  const rail = $('#liveRail');
+  if (rail && !rail.children.length) {
+    for (let i = 0; i < 4; i++) pushLiveItem();
+  }
+  liveTimer = setInterval(pushLiveItem, gap);
+  liveBigTimer = setInterval(tickLiveBig, bigGap);
+  tickLiveBig();
+}
+
 function draw() {
   if (!D) return;
   const c = D.config, act = D.user.miningActive;
@@ -1369,6 +1513,7 @@ function draw() {
   const _bs = $('#bSpd'); if (_bs) _bs.textContent = fmt(D.rate);
   const _pk = $('#per1k'); if (_pk) _pk.textContent = fmt(c.boostPer1k);
   $('#refB').textContent = fmt(c.refBonus);
+  try { startLiveFeed(D.config && D.config.liveFeedIntensity); } catch (e) {}
   $('#wMin').textContent = fmt(c.minWithdraw);
   const _arc = $('#arc'); if (_arc) _arc.style.strokeDashoffset = 298 * (1 - Math.min(1, (D.rate - BASE) / (BASE * 4) + .04));
 
