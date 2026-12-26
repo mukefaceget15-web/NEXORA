@@ -148,6 +148,7 @@ tr:hover td{background:#161616}
     <button data-tab="users">کاربران</button>
     <button data-tab="wd">برداشت‌ها</button>
     <button data-tab="pay">پرداخت‌ها</button>
+    <button data-tab="live">واریز زنده</button>
     <button class="out" id="logout">خروج</button>
   </aside>
   <main class="main">
@@ -216,6 +217,32 @@ tr:hover td{background:#161616}
             <tbody id="wdBody"></tbody>
           </table>
         </div>
+      </div>
+    </section>
+
+    
+    <section id="tab-live" hidden>
+      <div class="topbar"><h2>واریز زنده (انیمیشن)</h2></div>
+      <div class="card">
+        <h3>شدت نمایش (۰ تا ۱۰۰)</h3>
+        <p style="color:var(--mu);font-size:13px;line-height:1.7;margin-bottom:14px">
+          این بخش فقط ظاهری است و در صفحه کیف‌پول کاربران نشان داده می‌شود.<br/>
+          <b style="color:var(--gold2)">۰</b> = خاموش &nbsp;·&nbsp;
+          <b style="color:var(--gold2)">۵۰</b> = متوسط &nbsp;·&nbsp;
+          <b style="color:var(--gold2)">۱۰۰</b> = خیلی سریع و شلوغ
+        </p>
+        <div class="row" style="align-items:center">
+          <input type="range" id="liveRange" min="0" max="100" value="60" style="flex:1;accent-color:#e8b447"/>
+          <b id="liveVal" style="min-width:48px;text-align:center;color:var(--gold2);font-size:22px">60</b>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn o" data-lv="0">۰ خاموش</button>
+          <button class="btn o" data-lv="30">۳۰</button>
+          <button class="btn o" data-lv="60">۶۰</button>
+          <button class="btn o" data-lv="100">۱۰۰</button>
+          <button class="btn g" id="liveSave">ذخیره</button>
+        </div>
+        <p class="hint" id="liveStatus" style="margin-top:12px;color:var(--mu);font-size:12px"></p>
       </div>
     </section>
 
@@ -322,7 +349,7 @@ $$('.side button[data-tab]').forEach(b => {
   b.onclick = () => {
     $$('.side button[data-tab]').forEach(x => x.classList.remove('on'));
     b.classList.add('on');
-    ['dash', 'users', 'wd', 'pay'].forEach(t => {
+    ['dash', 'users', 'wd', 'pay', 'live'].forEach(t => {
       const el = $('#tab-' + t);
       if (el) el.hidden = t !== b.dataset.tab;
     });
@@ -330,6 +357,7 @@ $$('.side button[data-tab]').forEach(b => {
     if (b.dataset.tab === 'users') loadUsers();
     if (b.dataset.tab === 'wd') loadWd();
     if (b.dataset.tab === 'pay') loadPay();
+    if (b.dataset.tab === 'live') loadLive();
   };
 });
 
@@ -517,6 +545,32 @@ async function loadPay() {
   } catch (e) { toast(e.message); }
 }
 $('#payReload').onclick = loadPay;
+
+
+async function loadLive() {
+  try {
+    const d = await api('/api/admin/livefeed');
+    const v = Math.max(0, Math.min(100, Number(d.intensity) || 0));
+    $('#liveRange').value = v;
+    $('#liveVal').textContent = v;
+    $('#liveStatus').textContent = 'مقدار فعلی روی سرور: ' + v;
+  } catch (e) { toast(e.message); }
+}
+$('#liveRange').oninput = () => { $('#liveVal').textContent = $('#liveRange').value; };
+document.querySelectorAll('[data-lv]').forEach(b => {
+  b.onclick = () => {
+    $('#liveRange').value = b.dataset.lv;
+    $('#liveVal').textContent = b.dataset.lv;
+  };
+});
+$('#liveSave').onclick = async () => {
+  try {
+    const intensity = Number($('#liveRange').value);
+    const d = await api('/api/admin/livefeed', { intensity });
+    toast('ذخیره شد: ' + d.intensity);
+    $('#liveStatus').textContent = 'ذخیره شد · شدت = ' + d.intensity;
+  } catch (e) { toast(e.message); }
+};
 
 $('#modal').onclick = e => { if (e.target === $('#modal')) $('#modal').classList.remove('on'); };
 </script>
