@@ -224,6 +224,13 @@ tr:hover td{background:#161616}
     <section id="tab-live" hidden>
       <div class="topbar"><h2>واریز زنده (انیمیشن)</h2></div>
       <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px">
+          <h3 style="margin:0">واریز زنده</h3>
+          <button class="btn r" id="livePower">⏹ خاموش</button>
+        </div>
+        <p style="color:var(--mu);font-size:13px;line-height:1.7;margin-bottom:14px">
+          با دکمه بالا کامل خاموش/روشن می‌شود. شدت فقط وقتی روشن است اثر دارد.
+        </p>
         <h3>شدت نمایش (۰ تا ۱۰۰)</h3>
         <p style="color:var(--mu);font-size:13px;line-height:1.7;margin-bottom:14px">
           این بخش فقط ظاهری است و در صفحه کیف‌پول کاربران نشان داده می‌شود.<br/>
@@ -547,13 +554,21 @@ async function loadPay() {
 $('#payReload').onclick = loadPay;
 
 
+
+let liveSavedIntensity = 60;
+function paintLivePower(v) {
+  const btn = document.getElementById('livePower');
+  if (!btn) return;
+  if (v <= 0) { btn.textContent = '▶ روشن'; btn.className = 'btn s'; }
+  else { btn.textContent = '⏹ خاموش'; btn.className = 'btn r'; }
+}
 async function loadLive() {
   try {
     const d = await api('/api/admin/livefeed');
     const v = Math.max(0, Math.min(100, Number(d.intensity) || 0));
     $('#liveRange').value = v;
     $('#liveVal').textContent = v;
-    $('#liveStatus').textContent = 'مقدار فعلی روی سرور: ' + v;
+    if (v > 0) liveSavedIntensity = v; paintLivePower(v); $('#liveStatus').textContent = v <= 0 ? 'وضعیت: خاموش' : ('وضعیت: روشن · شدت ' + v);
   } catch (e) { toast(e.message); }
 }
 $('#liveRange').oninput = () => { $('#liveVal').textContent = $('#liveRange').value; };
@@ -569,6 +584,29 @@ $('#liveSave').onclick = async () => {
     const d = await api('/api/admin/livefeed', { intensity });
     toast('ذخیره شد: ' + d.intensity);
     $('#liveStatus').textContent = 'ذخیره شد · شدت = ' + d.intensity;
+  } catch (e) { toast(e.message); }
+};
+
+
+const livePowerBtn = document.getElementById('livePower');
+if (livePowerBtn) livePowerBtn.onclick = async () => {
+  try {
+    const cur = await api('/api/admin/livefeed');
+    const on = Number(cur.intensity) > 0;
+    if (on) {
+      liveSavedIntensity = Number(cur.intensity) || liveSavedIntensity;
+      await api('/api/admin/livefeed', { intensity: 0 });
+      paintLivePower(0);
+      toast('واریز زنده خاموش شد');
+      document.getElementById('liveStatus').textContent = 'وضعیت: خاموش';
+    } else {
+      const intensity = Math.max(1, Number(document.getElementById('liveRange').value) || liveSavedIntensity || 60);
+      const d = await api('/api/admin/livefeed', { intensity });
+      liveSavedIntensity = d.intensity;
+      paintLivePower(d.intensity);
+      toast('واریز زنده روشن شد');
+      document.getElementById('liveStatus').textContent = 'وضعیت: روشن · شدت ' + d.intensity;
+    }
   } catch (e) { toast(e.message); }
 };
 
