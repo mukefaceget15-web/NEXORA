@@ -99,7 +99,9 @@ export default {
       await upsertTelegramUser(env.DB, tg, auth.startParam);
       // ban check
       const banned = await env.DB.prepare("SELECT is_banned, ban_reason FROM users WHERE telegram_id = ?").bind(id).first();
-      if (banned && Number(banned.is_banned)) return json({ error: "Account banned" + (banned.ban_reason ? (": " + banned.ban_reason) : "") }, 403);
+      if (banned && Number(banned.is_banned)) {
+        return json({ banned: true, reason: banned.ban_reason || "Account suspended by admin" }, 403);
+      }
       if (p === "/api/me" && m === "GET") return json(await state(env, id, C));
       if (p === "/api/wallet/link" && m === "POST") return await walletLink(request, env, id);
       if (p === "/api/pay/create" && m === "POST") return await payCreate(env, id, C);
@@ -679,6 +681,20 @@ async function handleAdmin(request, env, url) {
     out.enabled = out.enabled ?? ((await getSetting(env.DB, "live_feed_enabled", "1")) !== "0");
     out.paused = out.paused ?? ((await getSetting(env.DB, "live_feed_paused", "0")) === "1");
     return json({ ok: true, ...out });
+  }
+
+  if (p === "/api/admin/user/delete" && m === "POST") {
+    const b = await safeJson(request);
+    const id = String(b?.id || "");
+    if (!id) return json({ error: "id required" }, 400);
+    await env.DB.prepare("DELETE FROM withdrawals WHERE telegram_id = ?").bind(id).run();
+    try { await env.DB.prepare("DELETE FROM payments WHERE telegram_id = ?").bind(id).run(); } catch (e) {}
+    try { await env.DB.prepare("DELETE FROM tasks_done WHERE telegram_id = ?").bind(id).run(); } catch (e) {}
+    try { await env.DB.prepare("DELETE FROM task_completions WHERE telegram_id = ?").bind(id).run(); } catch (e) {}
+    try { await env.DB.prepare("DELETE FROM ledger WHERE telegram_id = ?").bind(id).run(); } catch (e) {}
+    try { await env.DB.prepare("DELETE FROM referrals WHERE inviter_telegram_id = ? OR invited_telegram_id = ?").bind(id, id).run(); } catch (e) {}
+    await env.DB.prepare("DELETE FROM users WHERE telegram_id = ?").bind(id).run();
+    return json({ ok: true, deleted: id });
   }
   return json({ error: "Unknown admin route" }, 404);
 }
