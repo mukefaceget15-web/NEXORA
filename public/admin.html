@@ -195,6 +195,14 @@ tr:hover td{background:#161616}
 
     <!-- WITHDRAWALS -->
     <section id="tab-wd" hidden>
+      <div style="border:1px solid #8886;border-radius:12px;padding:12px;margin-bottom:14px">
+        <b>ثبت واریز انجام‌شده</b>
+        <input id="poW" placeholder="آدرس کیف پول گیرنده" style="width:100%;margin:8px 0">
+        <input id="poA" type="number" placeholder="مقدار PIRATE" style="width:100%;margin-bottom:8px">
+        <input id="poT" placeholder="لینک تراکنش (اختیاری)" style="width:100%;margin-bottom:8px">
+        <button id="poAdd">ثبت</button>
+        <div id="poList" style="margin-top:10px;word-break:break-all"></div>
+      </div>
       <div class="topbar"><h2>برداشت‌ها</h2></div>
       <div class="card">
         <div class="row">
@@ -489,6 +497,21 @@ async function loadWd() {
   } catch (e) { toast(e.message); }
 }
 $('#wdReload').onclick = loadWd;
+async function loadPo() {
+  const d = await api('/api/admin/payouts');
+  $('#poList').innerHTML = d.items.map(x => `<p>${fmtPo(x)} <button data-del="${x.id}">حذف</button></p>`).join('');
+}
+const fmtPo = x => `${Number(x.amount).toLocaleString('en-US')} ← ${esc(x.wallet)}`;
+$('#poAdd').onclick = async () => {
+  await api('/api/admin/payout', { wallet: $('#poW').value, amount: $('#poA').value, tx: $('#poT').value });
+  $('#poW').value = $('#poA').value = $('#poT').value = '';
+  toast('ثبت شد'); loadPo();
+};
+$('#poList').onclick = async e => {
+  if (!e.target.dataset.del) return;
+  await api('/api/admin/payout-delete', { id: e.target.dataset.del }); loadPo();
+};
+$$('.side button[data-tab="wd"]').forEach(b => b.addEventListener('click', loadPo));
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-copy]');
   if (c) navigator.clipboard.writeText(c.dataset.copy).then(() => toast('آدرس کپی شد'), () => toast('کپی نشد'));
