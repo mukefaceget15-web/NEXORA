@@ -1480,26 +1480,38 @@ function tickLiveBig() {
   requestAnimationFrame(frame);
 }
 
-function startLiveFeed(intensity, names) {
-  liveIntensity = Math.max(0, Math.min(100, Number(intensity) || 0));
+function startLiveFeed(cfg, names) {
+  // cfg can be number (legacy) or { intensity, enabled, paused }
+  let intensity = 60, enabled = true, paused = false;
+  if (cfg && typeof cfg === 'object') {
+    intensity = Number(cfg.intensity);
+    enabled = cfg.enabled !== false;
+    paused = !!cfg.paused;
+  } else {
+    intensity = Number(cfg);
+  }
+  liveIntensity = Math.max(0, Math.min(100, Number.isFinite(intensity) ? intensity : 60));
   if (Array.isArray(names) && names.length) liveNamesPool = names.slice();
   const box = $('#liveFeed');
   if (!box) return;
   clearInterval(liveTimer);
   clearInterval(liveBigTimer);
-  if (liveIntensity <= 0) {
+  // Top switch OFF → hide entire live list
+  if (!enabled) {
     box.hidden = true;
     return;
   }
   box.hidden = false;
-  const gap = Math.max(900, 7000 - liveIntensity * 55);
-  const bigGap = Math.max(1200, 5000 - liveIntensity * 30);
   const rail = $('#liveRail');
-  if (rail) {
-    // refresh seed so real names show up
-    rail.innerHTML = '';
+  if (rail && !rail.children.length) {
     for (let i = 0; i < 5; i++) pushLiveItem();
   }
+  // Stream OFF (paused) → keep list visible, stop new deposits
+  if (paused || liveIntensity <= 0) {
+    return;
+  }
+  const gap = Math.max(900, 7000 - liveIntensity * 55);
+  const bigGap = Math.max(1200, 5000 - liveIntensity * 30);
   liveTimer = setInterval(pushLiveItem, gap);
   liveBigTimer = setInterval(tickLiveBig, bigGap);
   tickLiveBig();
@@ -1534,7 +1546,7 @@ function draw() {
   const _bs = $('#bSpd'); if (_bs) _bs.textContent = fmt(D.rate);
   const _pk = $('#per1k'); if (_pk) _pk.textContent = fmt(c.boostPer1k);
   $('#refB').textContent = fmt(c.refBonus);
-  try { startLiveFeed(D.config && D.config.liveFeedIntensity, D.config && D.config.liveFeedNames); } catch (e) {}
+  try { startLiveFeed({ intensity: D.config.liveFeedIntensity, enabled: D.config.liveFeedEnabled !== false, paused: !!D.config.liveFeedPaused }, D.config.liveFeedNames); } catch (e) {}
   $('#wMin').textContent = fmt(c.minWithdraw);
   const _arc = $('#arc'); if (_arc) _arc.style.strokeDashoffset = 298 * (1 - Math.min(1, (D.rate - BASE) / (BASE * 4) + .04));
 
