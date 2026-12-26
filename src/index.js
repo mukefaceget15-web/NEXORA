@@ -54,6 +54,12 @@ async function ensureSchema(db) {
       PRIMARY KEY (telegram_id, task_key)
     )`).run();
   } catch (e) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    )`).run();
+  } catch (e) {}
 }
 
 function adminAuth(request, env) {
@@ -166,7 +172,7 @@ async function state(env, id, C) {
     withdrawals: wd.results || [],
     config: {
       payAddress: env.PAY_ADDRESS, payNano: C.payNano, minWithdraw: C.minWithdraw, boostPer1k: C.boostPer1k,
-      refBonus: C.refBonus, adReward: C.adReward, adSeconds: C.adSeconds, channelReward: C.channelReward,
+      refBonus: C.refBonus, adReward: C.adReward, adSeconds: C.adSeconds, channelReward: C.channelReward, liveFeedIntensity: Number(await getSetting(env.DB, "live_feed_intensity", "60")),
       channels: C.channels.map(c => "https://t.me/" + c.replace("@", ""))
     }
   };
@@ -455,6 +461,18 @@ async function checkin(env, id, C) {
 }
 
 
+
+async function getSetting(db, key, def = "") {
+  try {
+    const r = await db.prepare("SELECT value FROM app_settings WHERE key = ?").bind(key).first();
+    return r ? r.value : def;
+  } catch { return def; }
+}
+async function setSetting(db, key, value) {
+  await db.prepare("INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+    .bind(key, String(value)).run();
+}
+
 /* ---------- Admin panel API ---------- */
 async function handleAdmin(request, env, url) {
   const p = url.pathname.replace(/\/$/, "");
@@ -614,6 +632,19 @@ async function handleAdmin(request, env, url) {
     return json({ payments: rows.results || [] });
   }
 
+
+  if (p === "/api/admin/livefeed" && m === "GET") {
+    const intensity = Number(await getSetting(env.DB, "live_feed_intensity", "60"));
+    return json({ intensity: Math.max(0, Math.min(100, intensity)) });
+  }
+  if (p === "/api/admin/livefeed" && m === "POST") {
+    const b = await safeJson(request);
+    let intensity = Number(b && b.intensity);
+    if (!Number.isFinite(intensity)) return json({ error: "intensity 0-100 required" }, 400);
+    intensity = Math.max(0, Math.min(100, Math.round(intensity)));
+    await setSetting(env.DB, "live_feed_intensity", intensity);
+    return json({ ok: true, intensity });
+  }
   return json({ error: "Unknown admin route" }, 404);
 }
 
