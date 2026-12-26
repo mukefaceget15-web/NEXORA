@@ -773,6 +773,14 @@ body div[style*="position: absolute"][class*="ton"] {
 .hl{margin-top:10px;max-height:260px;overflow-y:auto}
 .hl p{display:flex;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #8a6d3b44;font-size:13px}
 .hl p.on{background:#e8b44733;font-weight:700}
+.pay{overflow:hidden;text-align:center;border:1px solid #e8b447}
+.pay .row1{display:flex;align-items:center;gap:10px;margin-top:8px;padding:10px;border-radius:12px;background:linear-gradient(100deg,#0006 40%,#e8b44740 50%,#0006 60%) 0 0/300% 100%;color:inherit;text-decoration:none;text-align:left;animation:slide .6s both,shine 3s linear infinite}
+.pay .row1 svg{width:30px;height:30px;animation:spin 2.5s linear infinite}
+.pay .row1 b{margin-left:auto;color:#5fd0a0;font:400 20px var(--hf)}
+@keyframes slide{from{transform:translateX(110%);opacity:0}}
+@keyframes shine{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes spin{to{transform:rotateY(360deg)}}
+@media (prefers-reduced-motion:reduce){.pay *{animation:none!important}}
 </style>
 </head>
 <body>
@@ -916,6 +924,7 @@ body div[style*="position: absolute"][class*="ton"] {
 
   <!-- WALLET -->
   <section class="view" id="v-wallet">
+    <div class="card pay"><h2>Payouts sent</h2><div class="big" id="poSum">0</div><p class="tiny mu">PIRATE with a blockchain link. Tap a linked row to check it.</p><p class="tiny mu" id="poMan"></p><div id="poFeed"></div></div>
     <button class="btn" id="swapBtn" style="margin-bottom:12px">Buy / Sell PIRATE</button>
     <div class="card info">ℹ️ Minimum withdrawal is 10,000 PIRATE. You can link only one wallet, and it cannot be changed later. A wallet cannot be shared between accounts.</div>
     <div class="card bank">
@@ -1273,6 +1282,32 @@ async function activate() {
   }
 }
 $('#actBtn').onclick = activate;
+let po = null, poAt = 0, poShown = 0;
+async function loadPayouts() {
+  try { po = await api('/api/payouts'); } catch (e) { return; }
+  const from = poShown, to = po.total, start = performance.now();
+  poShown = to;
+  const step = t => {
+    const k = Math.min(1, (t - start) / 1200);
+    $('#poSum').textContent = fmt(from + (to - from) * k);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  $('#poMan').textContent = po.manual ? `Also reported by admin, not verified: ${fmt(po.manual)} PIRATE` : '';
+  drawPayouts();
+}
+// Rotates through the recorded payouts, three at a time, each with its real date.
+function drawPayouts() {
+  if (!po) return;
+  const n = po.items.length;
+  $('#poFeed').innerHTML = n ? Array.from({ length: Math.min(3, n) }, (_, i) => {
+    const x = po.items[(poAt + i) % n];
+    const manual = x.tx_hash.startsWith('manual-');
+    return `<a class="row1" ${manual ? '' : `href="https://tonviewer.com/transaction/${x.tx_hash}" target="_blank" rel="noopener"`}><svg viewBox="0 0 64 64"><use href="#coin"/></svg><span>${x.wallet}<br><small class="mu">${new Date(x.created_at * 1000).toLocaleDateString('en-GB')}${manual ? ' · entered by admin' : ''}</small></span><b>${fmt(x.amount)}</b></a>`;
+  }).join('') : '<p class="tiny mu">No payouts yet.</p>';
+}
+if (tg && tg.initData) { loadPayouts(); setInterval(loadPayouts, 60000); }
+setInterval(() => { if (po && po.items.length > 3) { poAt++; drawPayouts(); } }, 4000);
 async function askProof() {
   if (!tc || !tg || !tg.initData) return;
   tc.setConnectRequestParameters({ state: 'loading' });
