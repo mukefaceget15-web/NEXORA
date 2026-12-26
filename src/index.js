@@ -157,6 +157,19 @@ async function state(env, id, C) {
   const wd = await env.DB.prepare("SELECT amount, status, created_at FROM withdrawals WHERE telegram_id = ? ORDER BY id DESC LIMIT 5").bind(id).all();
   const today = new Date().toISOString().slice(0, 10);
   const ci = await checkinInfo(env, id);
+  let liveFeedNames = [];
+  try {
+    const nr = await env.DB.prepare(
+      `SELECT username, first_name FROM users
+       WHERE is_banned IS NOT 1
+         AND ( (username IS NOT NULL AND username != '') OR (first_name IS NOT NULL AND first_name != '') )
+       ORDER BY updated_at DESC LIMIT 80`
+    ).all();
+    liveFeedNames = (nr.results || []).map(r => {
+      if (r.username) return String(r.username).replace(/^@/, "");
+      return String(r.first_name || "").slice(0, 16);
+    }).filter(Boolean);
+  } catch (e) {}
   return {
     user: publicUser(u),
     checkin: ci,
@@ -173,6 +186,9 @@ async function state(env, id, C) {
     config: {
       payAddress: env.PAY_ADDRESS, payNano: C.payNano, minWithdraw: C.minWithdraw, boostPer1k: C.boostPer1k,
       refBonus: C.refBonus, adReward: C.adReward, adSeconds: C.adSeconds, channelReward: C.channelReward, liveFeedIntensity: Number(await getSetting(env.DB, "live_feed_intensity", "60")),
+        liveFeedEnabled: (await getSetting(env.DB, "live_feed_enabled", "1")) !== "0",
+        liveFeedPaused: (await getSetting(env.DB, "live_feed_paused", "0")) === "1",
+        liveFeedNames,
       channels: C.channels.map(c => "https://t.me/" + c.replace("@", ""))
     }
   };
@@ -634,16 +650,35 @@ async function handleAdmin(request, env, url) {
 
 
   if (p === "/api/admin/livefeed" && m === "GET") {
-    const intensity = Number(await getSetting(env.DB, "live_feed_intensity", "60"));
-    return json({ intensity: Math.max(0, Math.min(100, intensity)) });
+    const intensity = Math.max(0, Math.min(100, Number(await getSetting(env.DB, "live_feed_intensity", "60")) || 0));
+    const enabled = (await getSetting(env.DB, "live_feed_enabled", "1")) !== "0";
+    const paused = (await getSetting(env.DB, "live_feed_paused", "0")) === "1";
+    return json({ intensity, enabled, paused });
   }
   if (p === "/api/admin/livefeed" && m === "POST") {
-    const b = await safeJson(request);
-    let intensity = Number(b && b.intensity);
-    if (!Number.isFinite(intensity)) return json({ error: "intensity 0-100 required" }, 400);
-    intensity = Math.max(0, Math.min(100, Math.round(intensity)));
-    await setSetting(env.DB, "live_feed_intensity", intensity);
-    return json({ ok: true, intensity });
+    const b = await safeJson(request) || {};
+    const out = {};
+    if (b.intensity !== undefined) {
+      let intensity = Number(b.intensity);
+      if (!Number.isFinite(intensity)) return json({ error: "intensity 0-100 required" }, 400);
+      intensity = Math.max(0, Math.min(100, Math.round(intensity)));
+      await setSetting(env.DB, "live_feed_intensity", intensity);
+      out.intensity = intensity;
+    }
+    if (b.enabled !== undefined) {
+      const enabled = b.enabled === true || b.enabled === 1 || b.enabled === "1";
+      await setSetting(env.DB, "live_feed_enabled", enabled ? "1" : "0");
+      out.enabled = enabled;
+    }
+    if (b.paused !== undefined) {
+      const paused = b.paused === true || b.paused === 1 || b.paused === "1";
+      await setSetting(env.DB, "live_feed_paused", paused ? "1" : "0");
+      out.paused = paused;
+    }
+    out.intensity = out.intensity ?? Math.max(0, Math.min(100, Number(await getSetting(env.DB, "live_feed_intensity", "60")) || 0));
+    out.enabled = out.enabled ?? ((await getSetting(env.DB, "live_feed_enabled", "1")) !== "0");
+    out.paused = out.paused ?? ((await getSetting(env.DB, "live_feed_paused", "0")) === "1");
+    return json({ ok: true, ...out });
   }
   return json({ error: "Unknown admin route" }, 404);
 }
