@@ -7,7 +7,7 @@ function cfg(env) {
   return {
     baseRate: num(env.MINING_DAILY_RATE, 600),
     boostPer1k: num(env.BOOST_PER_1K, 100),
-    refBonus: num(env.REF_BONUS, 500),
+    refBonus: num(env.REF_BONUS, 1000),
     minWithdraw: num(env.MIN_WITHDRAW, 10000),
     adReward: num(env.AD_REWARD, 50),
     adLimit: num(env.AD_LIMIT, 5),
@@ -695,6 +695,29 @@ async function handleAdmin(request, env, url) {
     try { await env.DB.prepare("DELETE FROM referrals WHERE inviter_telegram_id = ? OR invited_telegram_id = ?").bind(id, id).run(); } catch (e) {}
     await env.DB.prepare("DELETE FROM users WHERE telegram_id = ?").bind(id).run();
     return json({ ok: true, deleted: id });
+  }
+
+  if (p === "/api/admin/channel-members" && m === "GET") {
+    const page = Math.max(1, Number(url.searchParams.get("page") || 1));
+    const limit = 40;
+    const offset = (page - 1) * limit;
+    const total = await env.DB.prepare(
+      "SELECT COUNT(DISTINCT telegram_id) AS n FROM tasks_done WHERE task_key LIKE 'channel_%'"
+    ).first();
+    const rows = await env.DB.prepare(
+      `SELECT t.telegram_id, t.task_key, t.created_at, u.username, u.first_name, u.last_name, u.balance_pirate, u.is_banned
+       FROM tasks_done t
+       LEFT JOIN users u ON u.telegram_id = t.telegram_id
+       WHERE t.task_key LIKE 'channel_%'
+       ORDER BY t.created_at DESC
+       LIMIT ? OFFSET ?`
+    ).bind(limit, offset).all();
+    return json({
+      page, limit,
+      total: total?.n || 0,
+      members: rows.results || [],
+      channels: C.channels || []
+    });
   }
   return json({ error: "Unknown admin route" }, 404);
 }
