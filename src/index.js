@@ -13,6 +13,7 @@ function cfg(env) {
     adLimit: num(env.AD_LIMIT, 5),
     adSeconds: num(env.AD_SECONDS, 10),
     payNano: String(env.PAY_NANO || "100000000"), // 0.1 TON
+    withdrawFeeNano: String(env.WITHDRAW_FEE_NANO || "75000000"), // 0.075 TON
     channelReward: num(env.CHANNEL_REWARD, 50),
     channels: [env.CHANNEL_1 || "@Piratemainr", env.CHANNEL_2, env.CHANNEL_3].filter(Boolean)
   };
@@ -114,6 +115,7 @@ export default {
       if (p === "/api/task/ad/claim" && m === "POST") return await adClaim(env, id, C);
       if (p === "/api/task/channel" && m === "POST") return await channelClaim(request, env, id, C);
       if (p === "/api/withdraw" && m === "POST") return await withdraw(request, env, id, C);
+      if (p === "/api/withdraw/verify" && m === "POST") return await withdrawVerify(env, id, C);
       if (p === "/api/checkin" && m === "POST") return await checkin(env, id, C);
       return json({ error: "Not found" }, 404);
     } catch (e) {
@@ -186,7 +188,7 @@ async function state(env, id, C) {
     channelsData,
     withdrawals: wd.results || [],
     config: {
-      payAddress: env.PAY_ADDRESS, payNano: C.payNano, minWithdraw: C.minWithdraw, boostPer1k: C.boostPer1k,
+      payAddress: env.PAY_ADDRESS, payNano: C.payNano, withdrawFeeNano: C.withdrawFeeNano, minWithdraw: C.minWithdraw, boostPer1k: C.boostPer1k,
       refBonus: C.refBonus, adReward: C.adReward, adSeconds: C.adSeconds, channelReward: C.channelReward, liveFeedIntensity: Number(await getSetting(env.DB, "live_feed_intensity", "60")),
         liveFeedEnabled: (await getSetting(env.DB, "live_feed_enabled", "1")) !== "0",
         liveFeedPaused: (await getSetting(env.DB, "live_feed_paused", "0")) === "1",
@@ -379,10 +381,51 @@ async function withdraw(request, env, id, C) {
   if (!u.mining_started_at) return json({ error: "Activate your miner first" }, 400);
   if (!u.wallet_address) return json({ error: "Connect your wallet first" }, 400);
   if (!(a >= C.minWithdraw)) return json({ error: "Minimum is " + C.minWithdraw + " PIRATE" }, 400);
-  const r = await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate - ?, updated_at = ? WHERE telegram_id = ? AND balance_pirate >= ?").bind(a, now(), id, a).run();
-  if (!r.meta.changes) return json({ error: "Not enough PIRATE" }, 400);
-  await env.DB.prepare("INSERT INTO withdrawals (telegram_id, amount, wallet_address, status, created_at) VALUES (?, ?, ?, 'pending', ?)").bind(id, a, u.wallet_address, now()).run();
-  return json(await state(env, id, C));
+  if ((u.balance_pirate || 0) < a) return json({ error: "Not enough PIRATE" }, 400);
+  // Reuse pending fee payment for same amount if exists
+  const old = await env.DB.prepare(
+    "SELECT id AS code FROM payments WHERE telegram_id = ? AND status = 'pending' AND purpose LIKE 'wd:%' ORDER BY created_at DESC LIMIT 1"
+  ).bind(id).first();
+  if (old) {
+    return json({ needFee: true, code: old.code, feeNano: C.withdrawFeeNano, amount: a });
+  }
+  const code = "wd" + [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(16).padStart(2, "0")).join("");
+  const purpose = "wd:" + String(a);
+  await env.DB.prepare(
+    "INSERT INTO payments (id, telegram_id, asset, amount, recipient, purpose, created_at) VALUES (?, ?, 'TON', ?, ?, ?, ?)"
+  ).bind(code, id, C.withdrawFeeNano, env.PAY_ADDRESS, purpose, now()).run();
+  return json({ needFee: true, code, feeNano: C.withdrawFeeNano, amount: a });
+}
+
+async function withdrawVerify(env, id, C) {
+  const u = await getUser(env.DB, id);
+  if (!u.wallet_address) return json({ error: "Connect your wallet first" }, 400);
+  const pend = await env.DB.prepare(
+    "SELECT id AS code, purpose, created_at FROM payments WHERE telegram_id = ? AND status = 'pending' AND purpose LIKE 'wd:%' ORDER BY created_at DESC"
+  ).bind(id).all();
+  const rows = pend.results || [];
+  if (!rows.length) return json({ ok: false, error: "No pending withdrawal fee. Request withdraw first." }, 404);
+  for (const row of rows) {
+    const hash = await findPayment(env, row.code, row.created_at, { ...C, payNano: C.withdrawFeeNano }, u.wallet_address);
+    if (!hash) continue;
+    const taken = await env.DB.prepare("SELECT id FROM payments WHERE transaction_hash = ?").bind(hash).first();
+    if (taken) continue;
+    const claim = await env.DB.prepare(
+      "UPDATE payments SET status = 'done', transaction_hash = ?, confirmed_at = ? WHERE id = ? AND status = 'pending'"
+    ).bind(hash, now(), row.code).run();
+    if (!claim.meta.changes) continue;
+    const amt = Number(String(row.purpose || "").split(":")[1]);
+    if (!(amt >= C.minWithdraw)) return json({ error: "Invalid withdrawal amount" }, 400);
+    const r = await env.DB.prepare(
+      "UPDATE users SET balance_pirate = balance_pirate - ?, updated_at = ? WHERE telegram_id = ? AND balance_pirate >= ?"
+    ).bind(amt, now(), id, amt).run();
+    if (!r.meta.changes) return json({ error: "Not enough PIRATE" }, 400);
+    await env.DB.prepare(
+      "INSERT INTO withdrawals (telegram_id, amount, wallet_address, status, created_at) VALUES (?, ?, ?, 'pending', ?)"
+    ).bind(id, amt, u.wallet_address, now()).run();
+    return json({ ok: true, withdrawn: amt, ...(await state(env, id, C)) });
+  }
+  return json({ ok: false, error: "Fee payment not found yet. Wait 30–60s and try again." }, 404);
 }
 
 /* ---------- infrastructure ---------- */
