@@ -894,10 +894,82 @@ body div[style*="position: absolute"][class*="ton"] {
 }
 .ban-foot{margin-top:20px;font-size:11px;color:#6a6a6a}
 
+
+/* Withdraw slide sheet */
+#wdSheet{
+  position:fixed;inset:0;z-index:120;display:none;align-items:flex-end;justify-content:center;
+  background:#000a;backdrop-filter:blur(4px);
+}
+#wdSheet.on{display:flex}
+.wd-panel{
+  width:100%;max-width:480px;border-radius:22px 22px 0 0;
+  background:linear-gradient(180deg,#16120a,#0c0c0c);
+  border:1px solid #2e2818;border-bottom:0;
+  padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));
+  animation:wdUp .28s ease;
+}
+@keyframes wdUp{from{transform:translateY(40px);opacity:.5}to{transform:none;opacity:1}}
+.wd-handle{width:42px;height:4px;border-radius:99px;background:#3a3a3a;margin:0 auto 14px}
+.wd-panel h3{margin:0 0 6px;font-size:17px;color:#f3cc6a;text-align:center}
+.wd-panel .wd-desc{color:#8b8b8b;font-size:12px;line-height:1.65;text-align:center;margin:0 0 14px}
+.wd-facts{
+  background:#0a0a0a;border:1px solid #2a2410;border-radius:14px;padding:12px 14px;margin-bottom:16px;
+  font-size:13px;line-height:1.8;
+}
+.wd-facts b{color:#f3efe6}
+.wd-facts .mu{color:#8b8b8b}
+.wd-slide{
+  position:relative;height:56px;border-radius:16px;background:#0a0a0a;
+  border:1px solid #3d3018;overflow:hidden;user-select:none;touch-action:none;
+}
+.wd-slide .track-txt{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-size:12px;font-weight:700;color:#8b8b8b;letter-spacing:.04em;
+  pointer-events:none;transition:opacity .2s;
+}
+.wd-slide .fill{
+  position:absolute;left:0;top:0;bottom:0;width:56px;
+  background:linear-gradient(90deg,#1a1508,#2a2410);
+  border-radius:16px 0 0 16px;pointer-events:none;
+}
+.wd-knob{
+  position:absolute;left:3px;top:3px;width:50px;height:50px;border-radius:14px;
+  background:linear-gradient(145deg,#f3cc6a,#c9922a);color:#1a1200;
+  display:grid;place-items:center;box-shadow:0 4px 16px #e8b44755;
+  z-index:2;
+}
+.wd-knob svg{width:22px;height:22px}
+.wd-cancel{
+  display:block;width:100%;margin-top:12px;padding:12px;border:0;border-radius:12px;
+  background:transparent;color:#8b8b8b;font-weight:700;font-size:13px;cursor:pointer;
+}
+
 </style>
 </head>
 <body>
 
+
+
+<div id="wdSheet">
+  <div class="wd-panel">
+    <div class="wd-handle"></div>
+    <h3>Confirm withdrawal</h3>
+    <p class="wd-desc">Slide to send the network fee and submit your withdrawal request.</p>
+    <div class="wd-facts">
+      <div><span class="mu">Amount</span> · <b id="wdSheetAmt">—</b> <span class="mu">PIRATE</span></div>
+      <div><span class="mu">Network fee</span> · <b id="wdSheetFee">0.075 TON</b></div>
+      <div><span class="mu">Min</span> · <b id="wdSheetMin">10,000</b> <span class="mu">PIRATE</span></div>
+    </div>
+    <div class="wd-slide" id="wdSlide">
+      <div class="fill" id="wdFill"></div>
+      <div class="track-txt" id="wdTrackTxt">Slide to confirm →</div>
+      <div class="wd-knob" id="wdKnob">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </div>
+    </div>
+    <button type="button" class="wd-cancel" id="wdCancel">Cancel</button>
+  </div>
+</div>
 
 <div id="banScreen">
   <div>
@@ -1548,9 +1620,32 @@ $('#chList').onclick = e => {
 const bAmt = { value: '' };
 const rig = () => '';
 
-$('#wBtn').onclick = async () => {
-  const amount = +$('#wAmt').value;
-  if (!amount) return toast('Enter amount');
+let wdPendingAmount = 0;
+function closeWdSheet() {
+  const sh = $('#wdSheet');
+  if (sh) sh.classList.remove('on');
+  resetWdSlide();
+}
+function resetWdSlide() {
+  const knob = $('#wdKnob'), fill = $('#wdFill'), txt = $('#wdTrackTxt');
+  if (knob) { knob.style.left = '3px'; knob.style.transition = ''; }
+  if (fill) { fill.style.width = '56px'; fill.style.transition = ''; }
+  if (txt) txt.style.opacity = '1';
+}
+function openWdSheet(amount) {
+  wdPendingAmount = amount;
+  const feeTon = Number((D && D.config && D.config.withdrawFeeNano) || 75000000) / 1e9;
+  const minW = (D && D.config && D.config.minWithdraw) || 10000;
+  $('#wdSheetAmt').textContent = fmt(amount);
+  $('#wdSheetFee').textContent = feeTon + ' TON';
+  $('#wdSheetMin').textContent = fmt(minW);
+  resetWdSlide();
+  $('#wdSheet').classList.add('on');
+}
+async function doWithdrawPay() {
+  const amount = wdPendingAmount;
+  closeWdSheet();
+  if (!amount) return;
   if (!wallet) {
     toast('Connect your wallet first');
     return go('wallet');
@@ -1564,7 +1659,7 @@ $('#wBtn').onclick = async () => {
       return;
     }
     const feeNano = String(r.feeNano || (D.config && D.config.withdrawFeeNano) || '75000000');
-    toast('Pay 0.075 TON fee…');
+    toast('Pay fee in wallet…');
     await tc.sendTransaction({
       validUntil: Math.floor(Date.now() / 1000) + 600,
       messages: [{
@@ -1589,11 +1684,78 @@ $('#wBtn').onclick = async () => {
         }
       } catch (e) {}
     }
-    toast('Fee not confirmed yet. Wait and press Withdraw again.');
+    toast('Fee not confirmed yet. Wait and try again.');
   } catch (e) {
     toast(e.message || 'Cancelled');
   }
+}
+$('#wBtn').onclick = () => {
+  const amount = +$('#wAmt').value;
+  if (!amount) return toast('Enter amount');
+  if (!wallet) {
+    toast('Connect your wallet first');
+    return go('wallet');
+  }
+  openWdSheet(amount);
 };
+(function initWdSlide() {
+  const slide = $('#wdSlide'), knob = $('#wdKnob'), fill = $('#wdFill'), txt = $('#wdTrackTxt');
+  if (!slide || !knob) return;
+  let dragging = false, startX = 0, maxX = 0, curX = 0, done = false;
+  function bounds() {
+    maxX = Math.max(0, slide.clientWidth - knob.offsetWidth - 6);
+  }
+  function setX(x) {
+    curX = Math.max(0, Math.min(maxX, x));
+    knob.style.left = (3 + curX) + 'px';
+    fill.style.width = (56 + curX) + 'px';
+    if (txt) txt.style.opacity = String(Math.max(0, 1 - curX / (maxX * 0.55)));
+  }
+  function onDown(clientX) {
+    if (done) return;
+    dragging = true;
+    bounds();
+    startX = clientX - curX;
+    knob.style.transition = 'none';
+    fill.style.transition = 'none';
+  }
+  function onMove(clientX) {
+    if (!dragging) return;
+    setX(clientX - startX);
+  }
+  function onUp() {
+    if (!dragging) return;
+    dragging = false;
+    bounds();
+    if (curX >= maxX * 0.92) {
+      done = true;
+      setX(maxX);
+      if (txt) { txt.textContent = 'Confirmed'; txt.style.opacity = '1'; }
+      hap('success');
+      setTimeout(() => { done = false; doWithdrawPay(); }, 220);
+    } else {
+      knob.style.transition = 'left .25s ease';
+      fill.style.transition = 'width .25s ease';
+      setX(0);
+    }
+  }
+  knob.addEventListener('pointerdown', e => { e.preventDefault(); knob.setPointerCapture(e.pointerId); onDown(e.clientX); });
+  knob.addEventListener('pointermove', e => onMove(e.clientX));
+  knob.addEventListener('pointerup', onUp);
+  knob.addEventListener('pointercancel', onUp);
+  slide.addEventListener('pointerdown', e => {
+    if (e.target === knob) return;
+    bounds();
+    onDown(e.clientX);
+    setX(e.clientX - slide.getBoundingClientRect().left - 28);
+  });
+  slide.addEventListener('pointermove', e => onMove(e.clientX));
+  slide.addEventListener('pointerup', onUp);
+  const cancel = $('#wdCancel');
+  if (cancel) cancel.onclick = closeWdSheet;
+  const sh = $('#wdSheet');
+  if (sh) sh.addEventListener('click', e => { if (e.target === sh) closeWdSheet(); });
+})();
 
 
 /* Live deposit feed (intensity 0-100 from admin) */
