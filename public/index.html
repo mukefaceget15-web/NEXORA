@@ -1548,9 +1548,51 @@ $('#chList').onclick = e => {
 const bAmt = { value: '' };
 const rig = () => '';
 
-$('#wBtn').onclick = () => {
-  run(() => api('/api/withdraw', { amount: +$('#wAmt').value }), 'Withdrawal requested');
-  $('#wAmt').value = '';
+$('#wBtn').onclick = async () => {
+  const amount = +$('#wAmt').value;
+  if (!amount) return toast('Enter amount');
+  if (!wallet) {
+    toast('Connect your wallet first');
+    return go('wallet');
+  }
+  try {
+    const r = await api('/api/withdraw', { amount });
+    if (!r.needFee) {
+      await load();
+      toast('Withdrawal requested');
+      confetti();
+      return;
+    }
+    const feeNano = String(r.feeNano || (D.config && D.config.withdrawFeeNano) || '75000000');
+    toast('Pay 0.075 TON fee…');
+    await tc.sendTransaction({
+      validUntil: Math.floor(Date.now() / 1000) + 600,
+      messages: [{
+        address: D.config.payAddress,
+        amount: feeNano,
+        payload: commentBoc(r.code)
+      }]
+    });
+    toast('Checking fee…');
+    const waits = [3,3,3,4,5,5,6,8,10,12,15];
+    for (let i = 0; i < waits.length; i++) {
+      await sleep(waits[i] * 1000);
+      try {
+        const v = await api('/api/withdraw/verify', {});
+        if (v && v.ok) {
+          await load();
+          $('#wAmt').value = '';
+          toast('Withdrawal requested ✓');
+          confetti();
+          hap('success');
+          return;
+        }
+      } catch (e) {}
+    }
+    toast('Fee not confirmed yet. Wait and press Withdraw again.');
+  } catch (e) {
+    toast(e.message || 'Cancelled');
+  }
 };
 
 
@@ -1689,6 +1731,8 @@ function draw() {
   $('#refB').textContent = fmt(c.refBonus);
   try { startLiveFeed({ intensity: D.config.liveFeedIntensity, enabled: D.config.liveFeedEnabled !== false, paused: !!D.config.liveFeedPaused }, D.config.liveFeedNames); } catch (e) {}
   $('#wMin').textContent = fmt(c.minWithdraw);
+  const feeTon = Number(c.withdrawFeeNano || 75000000) / 1e9;
+  const feeEl = $('#wFeeNote'); if (feeEl) feeEl.textContent = 'Network fee: ' + feeTon + ' TON per withdrawal';
   const _arc = $('#arc'); if (_arc) _arc.style.strokeDashoffset = 298 * (1 - Math.min(1, (D.rate - BASE) / (BASE * 4) + .04));
 
   const a = 0;
