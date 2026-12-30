@@ -486,13 +486,15 @@ async function openUser(id) {
         ${(d.referralList||[]).length ? '<div style="margin-top:8px"><b style="color:#fff">لیست دعوت‌شده‌ها:</b><div style="max-height:120px;overflow:auto;margin-top:6px;font-size:12px">' + (d.referralList||[]).map(r=>esc((r.username?'@'+r.username:r.first_name)||r.telegram_id)+(r.mining_started_at?' ✓':'')).join('<br/>') + '</div></div>' : ''}
         <div><b style="color:#fff">مسدود:</b> ${Number(u.is_banned)?('بله — '+esc(u.ban_reason||'')):'خیر'}</div>
       </div>
-      <div class="row" style="margin-top:14px"><input id="balAmt" type="number" step="any" placeholder="مقدار موجودی" style="flex:1"/></div>`;
+      <div class="row" style="margin-top:14px"><input id="balAmt" type="number" step="any" placeholder="مقدار موجودی" style="flex:1"/></div>
+      <div class="row" style="margin-top:8px"><textarea id="mMsg" placeholder="پیام به این کاربر…" rows="3" style="flex:1;width:100%;background:#0c0c0c;border:1px solid var(--ln2);color:var(--tx);border-radius:12px;padding:10px;outline:none;resize:vertical"></textarea></div>`;
     $('#mActions').innerHTML = `
       <button class="btn o" id="mClose">بستن</button>
       <button class="btn b" id="mAdd">+ موجودی</button>
       <button class="btn w" id="mSet">= تنظیم</button>
       <button class="btn g" id="mAct">فعال ماین</button>
       ${Number(u.is_banned)?'<button class="btn g" id="mUnban">رفع مسدود</button>':'<button class="btn r" id="mBan">⛔ مسدود</button>'}
+      <button class="btn b" id="mMsgSend">✉️ ارسال پیام</button>
       <button class="btn r" id="mDel">🗑 حذف</button>`;
     $('#modal').classList.add('on');
     $('#mClose').onclick=()=>$('#modal').classList.remove('on');
@@ -503,6 +505,12 @@ async function openUser(id) {
     if(banBtn) banBtn.onclick=async()=>{const reason=prompt('دلیل مسدود؟')||'Account suspended by admin';await api('/api/admin/ban',{id,ban:true,reason});toast('مسدود');openUser(id);loadUsers()};
     const un=$('#mUnban');
     if(un) un.onclick=async()=>{await api('/api/admin/ban',{id,ban:false});toast('رفع');openUser(id);loadUsers()};
+    $('#mMsgSend').onclick=async()=>{
+      const text=$('#mMsg').value.trim();
+      if(!text) return toast('متن پیام خالی است');
+      try{ await api('/api/admin/message',{id,text}); toast('ارسال شد'); $('#mMsg').value=''; }
+      catch(e){ toast(e.message); }
+    };
     $('#mDel').onclick=async()=>{if(!confirm('حذف کامل؟'))return;if(!confirm('مطمئنی؟'))return;await api('/api/admin/user/delete',{id});toast('حذف شد');$('#modal').classList.remove('on');loadUsers();loadDash()};
   } catch(e){ toast(e.message); }
 }
