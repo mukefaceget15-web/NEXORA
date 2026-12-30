@@ -182,6 +182,9 @@ tr:hover td{background:#1a1a1a}
       <button class="nav on" data-tab="dash"><span class="ico">◈</span>داشبورد</button>
       <button class="nav" data-tab="users"><span class="ico">◎</span>کاربران</button>
       <button class="nav" data-tab="ch"><span class="ico">📢</span>اعضای کانال</button>
+      <button class="nav" data-tab="refs"><span class="ico">🔗</span>رفرال‌ها</button>
+      <button class="nav" data-tab="ann"><span class="ico">📣</span>اعلان‌ها</button>
+      <button class="nav" data-tab="bc"><span class="ico">📡</span>پیام همگانی</button>
       <button class="nav" data-tab="wd"><span class="ico">◇</span>برداشت‌ها</button>
       <button class="nav" data-tab="pay"><span class="ico">₿</span>پرداخت‌ها</button>
       <button class="nav" data-tab="live"><span class="ico">⚡</span>واریز زنده</button>
@@ -291,6 +294,54 @@ tr:hover td{background:#1a1a1a}
         <p id="liveStatus" style="margin-top:12px;color:var(--dim);font-size:12px"></p>
       </div>
     </section>
+  
+    <section id="tab-refs" hidden>
+      <div class="topbar"><h2>رفرال‌ها</h2><span class="hint" id="refsTotal"></span></div>
+      <div class="card">
+        <div class="row"><button class="btn o" id="refsReload">بروز</button></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>دعوت‌شده</th><th>دعوت‌کننده</th><th>وضعیت</th><th>زمان</th></tr></thead>
+          <tbody id="refsBody"></tbody>
+        </table></div>
+        <div class="pager">
+          <button class="btn o" id="refsPrev">قبلی</button>
+          <span class="hint" id="refsPage">1</span>
+          <button class="btn o" id="refsNext">بعدی</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-ann" hidden>
+      <div class="topbar"><h2>اعلان‌های ربات</h2></div>
+      <div class="card">
+        <h3>اعلان جدید</h3>
+        <div class="row"><input id="annTitle" placeholder="عنوان" style="flex:1"/></div>
+        <div class="row"><textarea id="annBody" placeholder="متن اعلان…" rows="4" style="flex:1;width:100%;background:#0c0c0c;border:1px solid var(--ln2);color:var(--tx);border-radius:12px;padding:12px;outline:none;resize:vertical"></textarea></div>
+        <div class="row"><button class="btn w" id="annSave">انتشار در ربات</button></div>
+      </div>
+      <div class="card">
+        <div class="row"><button class="btn o" id="annReload">بروز لیست</button></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>عنوان</th><th>متن</th><th>وضعیت</th><th></th></tr></thead>
+          <tbody id="annBodyTbl"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <section id="tab-bc" hidden>
+      <div class="topbar"><h2>پیام همگانی</h2></div>
+      <div class="card">
+        <p style="color:var(--mu);font-size:13px;line-height:1.7;margin-bottom:12px">
+          پیام از طریق ربات تلگرام برای <b style="color:#fff">همه کاربران</b> ارسال می‌شود. ممکن است چند دقیقه طول بکشد.
+        </p>
+        <div class="row"><textarea id="bcText" placeholder="متن پیام…" rows="6" style="flex:1;width:100%;background:#0c0c0c;border:1px solid var(--ln2);color:var(--tx);border-radius:12px;padding:12px;outline:none;resize:vertical"></textarea></div>
+        <div class="row">
+          <button class="btn w" id="bcSend">ارسال به همه</button>
+        </div>
+        <p id="bcStatus" style="margin-top:10px;color:var(--dim);font-size:12px"></p>
+      </div>
+    </section>
+
   </main>
 </div>
 
@@ -341,7 +392,7 @@ $$('.side button.nav[data-tab]').forEach(b => {
   b.onclick = () => {
     $$('.side button.nav[data-tab]').forEach(x => x.classList.remove('on'));
     b.classList.add('on');
-    ['dash','users','ch','wd','pay','live'].forEach(t => {
+    ['dash','users','ch','refs','ann','bc','wd','pay','live'].forEach(t => {
       const el = $('#tab-'+t); if (el) el.hidden = t !== b.dataset.tab;
     });
     if (b.dataset.tab==='dash') loadDash();
@@ -350,6 +401,9 @@ $$('.side button.nav[data-tab]').forEach(b => {
     if (b.dataset.tab==='wd') loadWd();
     if (b.dataset.tab==='pay') loadPay();
     if (b.dataset.tab==='live') loadLive();
+    if (b.dataset.tab==='refs') loadRefs();
+    if (b.dataset.tab==='ann') loadAnn();
+    if (b.dataset.tab==='bc') {}
   };
 });
 
@@ -428,6 +482,8 @@ async function openUser(id) {
         <div><b style="color:#fff">موجودی:</b> ${fmt(u.balance_pirate)}</div>
         <div><b style="color:#fff">ماین:</b> ${u.mining_started_at?'فعال':'خاموش'}</div>
         <div><b style="color:#fff">رفرال:</b> ${d.referrals}</div>
+        <div><b style="color:#fff">دعوت‌کننده:</b> ${d.inviter ? esc((d.inviter.username?'@'+d.inviter.username:d.inviter.first_name)||d.inviter.telegram_id) : '—'}</div>
+        ${(d.referralList||[]).length ? '<div style="margin-top:8px"><b style="color:#fff">لیست دعوت‌شده‌ها:</b><div style="max-height:120px;overflow:auto;margin-top:6px;font-size:12px">' + (d.referralList||[]).map(r=>esc((r.username?'@'+r.username:r.first_name)||r.telegram_id)+(r.mining_started_at?' ✓':'')).join('<br/>') + '</div></div>' : ''}
         <div><b style="color:#fff">مسدود:</b> ${Number(u.is_banned)?('بله — '+esc(u.ban_reason||'')):'خیر'}</div>
       </div>
       <div class="row" style="margin-top:14px"><input id="balAmt" type="number" step="any" placeholder="مقدار موجودی" style="flex:1"/></div>`;
@@ -466,13 +522,19 @@ async function loadWd() {
         <td>${esc(name)}<div class="mono" style="color:var(--dim)">${w.telegram_id}</div></td>
         <td><b>${fmt(w.amount)}</b></td>
         <td class="mono" style="max-width:100px;overflow:hidden;text-overflow:ellipsis">${esc(w.wallet_address||'')}</td>
-        <td><span class="badge ${badge}">${w.status}</span></td>
+        <td><span class="badge ${badge}">${w.status}</span>${w.reject_reason?`<div class="mono" style="color:var(--r);margin-top:4px">${esc(w.reject_reason)}</div>`:''}</td>
         <td>${ago(w.created_at)}</td>
         <td style="white-space:nowrap">${actions}</td>
       </tr>`;
     }).join('');
     $$('#wdBody [data-w]').forEach(b=>b.onclick=async()=>{
-      if(!confirm(b.dataset.w==='paid'?'تأیید؟':'رد و refund؟'))return;
+      if(b.dataset.w==='paid'){ if(!confirm('تأیید پرداخت؟')) return; }
+      else {
+        const reason = prompt('دلیل رد برداشت (برای کاربر نمایش داده می‌شود):') || 'Rejected by admin';
+        if(!confirm('رد و برگشت موجودی؟')) return;
+        try{await api('/api/admin/withdraw',{id:Number(b.dataset.id),action:'rejected',reason});toast('رد شد');loadWd();loadDash()}catch(e){toast(e.message)}
+        return;
+      }
       try{await api('/api/admin/withdraw',{id:Number(b.dataset.id),action:b.dataset.w});toast('OK');loadWd();loadDash()}catch(e){toast(e.message)}
     });
   } catch(e){ toast(e.message); }
@@ -531,6 +593,86 @@ $('#liveStreamBtn').onclick=async()=>{
   try{ const cur=await api('/api/admin/livefeed'); const d=await api('/api/admin/livefeed',{paused:!cur.paused}); paintLiveBtns(d); toast(d.paused?'قطع':'ادامه'); }
   catch(e){toast(e.message)}
 };
+
+let refsPage = 1;
+async function loadRefs() {
+  try {
+    const d = await api('/api/admin/referrals?page=' + refsPage);
+    $('#refsPage').textContent = d.page + ' / ' + Math.max(1, Math.ceil((d.total||0)/(d.limit||40)));
+    $('#refsTotal').textContent = 'مجموع: ' + (d.total||0);
+    const rows = d.referrals || [];
+    if (!rows.length) { $('#refsBody').innerHTML = '<tr><td colspan="4" class="empty">خالی</td></tr>'; return; }
+    $('#refsBody').innerHTML = rows.map(r => {
+      const invited = r.username ? '@'+r.username : (r.first_name || r.telegram_id);
+      const inviter = r.ref_username ? '@'+r.ref_username : (r.ref_first_name || r.referrer_id);
+      const st = r.mining_started_at ? '<span class="badge ok">فعال (پاداش)</span>' : '<span class="badge wait">فقط عضو</span>';
+      return `<tr>
+        <td><b>${esc(invited)}</b><div class="mono" style="color:var(--dim)">${r.telegram_id}</div></td>
+        <td>${esc(inviter)}<div class="mono" style="color:var(--dim)">${r.referrer_id||''}</div></td>
+        <td>${st}</td>
+        <td>${ago(r.created_at)}</td>
+      </tr>`;
+    }).join('');
+  } catch (e) { toast(e.message); }
+}
+$('#refsReload') && ($('#refsReload').onclick = () => loadRefs());
+$('#refsPrev') && ($('#refsPrev').onclick = () => { if (refsPage > 1) { refsPage--; loadRefs(); } });
+$('#refsNext') && ($('#refsNext').onclick = () => { refsPage++; loadRefs(); });
+
+async function loadAnn() {
+  try {
+    const d = await api('/api/admin/announcements');
+    const rows = d.announcements || [];
+    if (!rows.length) { $('#annBodyTbl').innerHTML = '<tr><td colspan="4" class="empty">اعلانی نیست</td></tr>'; return; }
+    $('#annBodyTbl').innerHTML = rows.map(a => {
+      const act = Number(a.active) ? '<span class="badge ok">فعال</span>' : '<span class="badge off">خاموش</span>';
+      return `<tr>
+        <td><b>${esc(a.title)}</b></td>
+        <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.body)}</td>
+        <td>${act}</td>
+        <td style="white-space:nowrap">
+          <button class="btn o" data-at="${a.id}">${Number(a.active)?'خاموش':'روشن'}</button>
+          <button class="btn r" data-ad="${a.id}">حذف</button>
+        </td>
+      </tr>`;
+    }).join('');
+    $$('#annBodyTbl [data-at]').forEach(b => b.onclick = async () => {
+      try { await api('/api/admin/announcements/toggle', { id: Number(b.dataset.at) }); loadAnn(); } catch(e){ toast(e.message); }
+    });
+    $$('#annBodyTbl [data-ad]').forEach(b => b.onclick = async () => {
+      if (!confirm('حذف اعلان؟')) return;
+      try { await api('/api/admin/announcements/delete', { id: Number(b.dataset.ad) }); loadAnn(); } catch(e){ toast(e.message); }
+    });
+  } catch (e) { toast(e.message); }
+}
+$('#annReload') && ($('#annReload').onclick = () => loadAnn());
+$('#annSave') && ($('#annSave').onclick = async () => {
+  try {
+    await api('/api/admin/announcements', { title: $('#annTitle').value, body: $('#annBody').value });
+    toast('منتشر شد');
+    $('#annTitle').value = '';
+    $('#annBody').value = '';
+    loadAnn();
+  } catch (e) { toast(e.message); }
+});
+
+$('#bcSend') && ($('#bcSend').onclick = async () => {
+  const text = $('#bcText').value.trim();
+  if (!text) return toast('متن را بنویس');
+  if (!confirm('ارسال پیام به همه کاربران؟')) return;
+  $('#bcStatus').textContent = 'در حال ارسال… صبر کنید';
+  $('#bcSend').disabled = true;
+  try {
+    const d = await api('/api/admin/broadcast', { text });
+    $('#bcStatus').textContent = `ارسال شد: ${d.sent} موفق · ${d.failed} ناموفق · از ${d.total}`;
+    toast('تمام');
+  } catch (e) {
+    $('#bcStatus').textContent = e.message;
+    toast(e.message);
+  }
+  $('#bcSend').disabled = false;
+});
+
 $('#modal').onclick=e=>{ if(e.target===$('#modal')) $('#modal').classList.remove('on'); };
 </script>
 </body>
