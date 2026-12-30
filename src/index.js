@@ -15,7 +15,15 @@ function cfg(env) {
     payNano: String(env.PAY_NANO || "100000000"), // 0.1 TON
     withdrawFeeNano: String(env.WITHDRAW_FEE_NANO || "75000000"), // 0.075 TON
     channelReward: num(env.CHANNEL_REWARD, 50),
-    channels: [env.CHANNEL_1 || "@Piratemainr", env.CHANNEL_2, env.CHANNEL_3].filter(Boolean)
+    channels: [env.CHANNEL_1 || "@Piratemainr", env.CHANNEL_2, env.CHANNEL_3].filter(Boolean),
+    extTasks: [
+      {
+        id: "woof",
+        title: env.EXT_TASK_1_TITLE || "Open Woof App",
+        url: env.EXT_TASK_1_URL || "https://t.me/WoofCompanyBot/app?startapp=r6861548933",
+        reward: num(env.EXT_TASK_1_REWARD, 50)
+      }
+    ].filter(t => t.url)
   };
 }
 
@@ -126,6 +134,7 @@ export default {
       if (p === "/api/task/ad/start" && m === "POST") return await adStart(env, id, C);
       if (p === "/api/task/ad/claim" && m === "POST") return await adClaim(env, id, C);
       if (p === "/api/task/channel" && m === "POST") return await channelClaim(request, env, id, C);
+      if (p === "/api/task/ext" && m === "POST") return await extTaskClaim(request, env, id, C);
       if (p === "/api/withdraw" && m === "POST") return await withdraw(request, env, id, C);
       if (p === "/api/withdraw/verify" && m === "POST") return await withdrawVerify(env, id, C);
       if (p === "/api/checkin" && m === "POST") return await checkin(env, id, C);
@@ -205,6 +214,7 @@ async function state(env, id, C) {
     ads: { count: u.ad_day === today ? u.ad_count : 0, limit: C.adLimit },
     channelsDone: channelsData.map(x => x.done),
     channelsData,
+    extTasksDone: (C.extTasks || []).map(t => keys.includes("ext_" + t.id)),
     withdrawals: wd.results || [],
     referralList: (refRows.results || []).map(r => ({
       id: r.telegram_id,
@@ -221,7 +231,8 @@ async function state(env, id, C) {
         liveFeedEnabled: (await getSetting(env.DB, "live_feed_enabled", "1")) !== "0",
         liveFeedPaused: (await getSetting(env.DB, "live_feed_paused", "0")) === "1",
         liveFeedNames,
-      channels: C.channels.map(c => "https://t.me/" + c.replace("@", ""))
+      channels: C.channels.map(c => "https://t.me/" + c.replace("@", "")),
+      extTasks: C.extTasks || []
     }
   };
 }
@@ -399,6 +410,19 @@ async function channelClaim(request, env, id, C) {
   await env.DB.prepare("DELETE FROM tasks_done WHERE telegram_id = ? AND task_key = ?").bind(id, key).run();
   await env.DB.prepare("INSERT INTO tasks_done (telegram_id, task_key, created_at) VALUES (?, ?, ?)").bind(id, key, t).run();
   await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ? WHERE telegram_id = ?").bind(C.channelReward, id).run();
+  return json(await state(env, id, C));
+}
+
+async function extTaskClaim(request, env, id, C) {
+  const b = await safeJson(request);
+  const tid = String(b && b.id || "");
+  const task = (C.extTasks || []).find(t => t.id === tid);
+  if (!task) return json({ error: "Unknown task" }, 400);
+  const key = "ext_" + task.id;
+  const last = await env.DB.prepare("SELECT created_at FROM tasks_done WHERE telegram_id = ? AND task_key = ?").bind(id, key).first();
+  if (last) return json({ error: "Already claimed" }, 409);
+  await env.DB.prepare("INSERT INTO tasks_done (telegram_id, task_key, created_at) VALUES (?, ?, ?)").bind(id, key, now()).run();
+  await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ? WHERE telegram_id = ?").bind(task.reward, id).run();
   return json(await state(env, id, C));
 }
 
@@ -851,6 +875,21 @@ async function handleAdmin(request, env, url) {
        ORDER BY u.created_at DESC LIMIT ? OFFSET ?`
     ).bind(limit, offset).all();
     return json({ page, limit, total: total?.n || 0, referrals: rows.results || [] });
+  }
+  if (p === "/api/admin/message" && m === "POST") {
+    const b = await safeJson(request) || {};
+    const id = String(b.id || "").trim();
+    const text = String(b.text || "").trim().slice(0, 3500);
+    if (!id || !text) return json({ error: "id and text required" }, 400);
+    if (!env.TELEGRAM_BOT_TOKEN) return json({ error: "Bot token missing" }, 500);
+    const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: id, text, disable_web_page_preview: true })
+    });
+    const d = await res.json();
+    if (!d.ok) return json({ error: d.description || "Telegram send failed" }, 400);
+    return json({ ok: true });
   }
   if (p === "/api/admin/broadcast" && m === "POST") {
     const b = await safeJson(request) || {};
