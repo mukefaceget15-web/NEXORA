@@ -48,6 +48,18 @@ async function ensureSchema(db) {
     await db.prepare("ALTER TABLE withdrawals ADD COLUMN processed_at INTEGER").run();
   } catch (e) {}
   try {
+    await db.prepare("ALTER TABLE withdrawals ADD COLUMN reject_reason TEXT").run();
+  } catch (e) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS announcements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1
+    )`).run();
+  } catch (e) {}
+  try {
     await db.prepare(`CREATE TABLE IF NOT EXISTS tasks_done (
       telegram_id TEXT NOT NULL,
       task_key TEXT NOT NULL,
@@ -158,7 +170,14 @@ async function state(env, id, C) {
     const left = ts ? Math.max(0, 86400 - (tnow - ts)) : 0;
     return { done: left > 0, left };
   });
-  const wd = await env.DB.prepare("SELECT amount, status, created_at FROM withdrawals WHERE telegram_id = ? ORDER BY id DESC LIMIT 5").bind(id).all();
+  const wd = await env.DB.prepare("SELECT amount, status, created_at, reject_reason FROM withdrawals WHERE telegram_id = ? ORDER BY id DESC LIMIT 8").bind(id).all();
+  const refRows = await env.DB.prepare(
+    `SELECT telegram_id, username, first_name, mining_started_at, created_at, balance_pirate
+     FROM users WHERE referrer_id = ? ORDER BY created_at DESC LIMIT 50`
+  ).bind(id).all();
+  const anns = await env.DB.prepare(
+    "SELECT id, title, body, created_at FROM announcements WHERE active = 1 ORDER BY id DESC LIMIT 10"
+  ).all();
   const today = new Date().toISOString().slice(0, 10);
   const ci = await checkinInfo(env, id);
   let liveFeedNames = [];
@@ -187,6 +206,15 @@ async function state(env, id, C) {
     channelsDone: channelsData.map(x => x.done),
     channelsData,
     withdrawals: wd.results || [],
+    referralList: (refRows.results || []).map(r => ({
+      id: r.telegram_id,
+      username: r.username,
+      name: r.first_name,
+      active: Boolean(r.mining_started_at),
+      joinedAt: r.created_at,
+      balance: r.balance_pirate || 0
+    })),
+    announcements: anns.results || [],
     config: {
       payAddress: env.PAY_ADDRESS, payNano: C.payNano, withdrawFeeNano: C.withdrawFeeNano, minWithdraw: C.minWithdraw, boostPer1k: C.boostPer1k,
       refBonus: C.refBonus, adReward: C.adReward, adSeconds: C.adSeconds, channelReward: C.channelReward, liveFeedIntensity: Number(await getSetting(env.DB, "live_feed_intensity", "60")),
@@ -599,7 +627,21 @@ async function handleAdmin(request, env, url) {
     const wds = await env.DB.prepare("SELECT * FROM withdrawals WHERE telegram_id = ? ORDER BY id DESC LIMIT 20").bind(id).all();
     const pays = await env.DB.prepare("SELECT * FROM payments WHERE telegram_id = ? ORDER BY created_at DESC LIMIT 20").bind(id).all();
     const refs = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE referrer_id = ?").bind(id).first();
-    return json({ user: u, withdrawals: wds.results || [], payments: pays.results || [], referrals: refs?.n || 0 });
+    const refList = await env.DB.prepare(
+      `SELECT telegram_id, username, first_name, mining_started_at, created_at, balance_pirate
+       FROM users WHERE referrer_id = ? ORDER BY created_at DESC LIMIT 100`
+    ).bind(id).all();
+    const inviter = u.referrer_id
+      ? await env.DB.prepare("SELECT telegram_id, username, first_name FROM users WHERE telegram_id = ?").bind(u.referrer_id).first()
+      : null;
+    return json({
+      user: u,
+      withdrawals: wds.results || [],
+      payments: pays.results || [],
+      referrals: refs?.n || 0,
+      referralList: refList.results || [],
+      inviter
+    });
   }
 
   if (p === "/api/admin/ban" && m === "POST") {
@@ -675,9 +717,10 @@ async function handleAdmin(request, env, url) {
       await env.DB.prepare("UPDATE withdrawals SET status = 'paid', processed_at = ? WHERE id = ? AND status = 'pending'")
         .bind(now(), id).run();
     } else {
-      // refund
-      const done = await env.DB.prepare("UPDATE withdrawals SET status = 'rejected', processed_at = ? WHERE id = ? AND status = 'pending'")
-        .bind(now(), id).run();
+      const reason = String(b?.reason || "Rejected by admin").slice(0, 300);
+      const done = await env.DB.prepare(
+        "UPDATE withdrawals SET status = 'rejected', reject_reason = ?, processed_at = ? WHERE id = ? AND status = 'pending'"
+      ).bind(reason, now(), id).run();
       if (!done.meta.changes) return json({ error: "Already processed" }, 409);
       await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ?, updated_at = ? WHERE telegram_id = ?")
         .bind(row.amount, now(), row.telegram_id).run();
@@ -761,6 +804,82 @@ async function handleAdmin(request, env, url) {
       members: rows.results || [],
       channels: C.channels || []
     });
+  }
+
+  if (p === "/api/admin/announcements" && m === "GET") {
+    const rows = await env.DB.prepare("SELECT * FROM announcements ORDER BY id DESC LIMIT 50").all();
+    return json({ announcements: rows.results || [] });
+  }
+  if (p === "/api/admin/announcements" && m === "POST") {
+    const b = await safeJson(request) || {};
+    const title = String(b.title || "Announcement").slice(0, 80);
+    const body = String(b.body || "").slice(0, 2000);
+    if (!body.trim()) return json({ error: "body required" }, 400);
+    await env.DB.prepare(
+      "INSERT INTO announcements (title, body, created_at, active) VALUES (?, ?, ?, 1)"
+    ).bind(title, body, now()).run();
+    return json({ ok: true });
+  }
+  if (p === "/api/admin/announcements/toggle" && m === "POST") {
+    const b = await safeJson(request) || {};
+    const id = Number(b.id);
+    if (!id) return json({ error: "id required" }, 400);
+    const row = await env.DB.prepare("SELECT active FROM announcements WHERE id = ?").bind(id).first();
+    if (!row) return json({ error: "Not found" }, 404);
+    const next = Number(row.active) ? 0 : 1;
+    await env.DB.prepare("UPDATE announcements SET active = ? WHERE id = ?").bind(next, id).run();
+    return json({ ok: true, active: next });
+  }
+  if (p === "/api/admin/announcements/delete" && m === "POST") {
+    const b = await safeJson(request) || {};
+    const id = Number(b.id);
+    if (!id) return json({ error: "id required" }, 400);
+    await env.DB.prepare("DELETE FROM announcements WHERE id = ?").bind(id).run();
+    return json({ ok: true });
+  }
+  if (p === "/api/admin/referrals" && m === "GET") {
+    const page = Math.max(1, Number(url.searchParams.get("page") || 1));
+    const limit = 40;
+    const offset = (page - 1) * limit;
+    const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE referrer_id IS NOT NULL").first();
+    const rows = await env.DB.prepare(
+      `SELECT u.telegram_id, u.username, u.first_name, u.mining_started_at, u.created_at, u.balance_pirate,
+              u.referrer_id, r.username AS ref_username, r.first_name AS ref_first_name
+       FROM users u
+       LEFT JOIN users r ON r.telegram_id = u.referrer_id
+       WHERE u.referrer_id IS NOT NULL
+       ORDER BY u.created_at DESC LIMIT ? OFFSET ?`
+    ).bind(limit, offset).all();
+    return json({ page, limit, total: total?.n || 0, referrals: rows.results || [] });
+  }
+  if (p === "/api/admin/broadcast" && m === "POST") {
+    const b = await safeJson(request) || {};
+    const text = String(b.text || "").trim().slice(0, 3500);
+    if (!text) return json({ error: "text required" }, 400);
+    if (!env.TELEGRAM_BOT_TOKEN) return json({ error: "Bot token missing" }, 500);
+    const users = await env.DB.prepare("SELECT telegram_id FROM users ORDER BY created_at DESC LIMIT 5000").all();
+    const list = users.results || [];
+    let ok = 0, fail = 0;
+    for (const u of list) {
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            chat_id: u.telegram_id,
+            text,
+            disable_web_page_preview: true
+          })
+        });
+        const d = await res.json();
+        if (d.ok) ok++; else fail++;
+      } catch {
+        fail++;
+      }
+      // soft rate limit
+      await new Promise(r => setTimeout(r, 35));
+    }
+    return json({ ok: true, sent: ok, failed: fail, total: list.length });
   }
   return json({ error: "Unknown admin route" }, 404);
 }
