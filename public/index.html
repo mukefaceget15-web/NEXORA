@@ -944,6 +944,39 @@ body div[style*="position: absolute"][class*="ton"] {
   background:transparent;color:#8b8b8b;font-weight:700;font-size:13px;cursor:pointer;
 }
 
+
+/* Announcements */
+.ann-wrap{margin:0 0 12px}
+.ann-item{
+  display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin-bottom:8px;
+  border-radius:14px;background:linear-gradient(135deg,#14110a,#0e0e0e);
+  border:1px solid #2e2818;
+}
+.ann-item .ico{
+  width:28px;height:28px;border-radius:9px;flex:none;
+  background:#1a1508;border:1px solid #3d3018;display:grid;place-items:center;
+  font-size:13px;
+}
+.ann-item b{display:block;font-size:12px;color:#f3cc6a;margin-bottom:2px}
+.ann-item p{margin:0;font-size:11px;color:#bdb8ae;line-height:1.5;white-space:pre-wrap}
+.ann-item small{display:block;margin-top:4px;font-size:10px;color:#6a6a6a}
+.crew-list{display:flex;flex-direction:column;gap:8px}
+.crew-row{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;
+  background:#0e0e0e;border:1px solid #1e1e1e;
+}
+.crew-row .av2{
+  width:34px;height:34px;border-radius:50%;background:#1a1508;border:1px solid #3d3018;
+  display:grid;place-items:center;font-size:12px;font-weight:800;color:#f3cc6a;flex:none;
+}
+.crew-row .meta{flex:1;min-width:0}
+.crew-row .meta b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crew-row .meta small{font-size:10px;color:#8b8b8b}
+.hist-row{padding:10px 0;border-bottom:1px solid #1e1e1e;font-size:12px}
+.hist-row:last-child{border-bottom:0}
+.hist-row .st-ok{color:#3dd68c}.hist-row .st-wait{color:#e8b447}.hist-row .st-bad{color:#ff5c6a}
+.hist-row .reason{display:block;margin-top:4px;color:#ff8a95;font-size:11px;line-height:1.4}
+
 </style>
 </head>
 <body>
@@ -1035,6 +1068,7 @@ body div[style*="position: absolute"][class*="ton"] {
 
   <!-- MINE -->
   <section class="view on" id="v-mine">
+    <div class="ann-wrap" id="annBox"></div>
     <div class="card bank">
       <small>Wallet balance (PIRATE)</small>
       <div class="big"><img class="coin logo-coin" src="logo.png" alt=""><span id="bal">0.0000</span></div>
@@ -1244,6 +1278,8 @@ body div[style*="position: absolute"][class*="ton"] {
       </div>
       <button class="btn" id="shBtn">🎁 SHARE INVITE</button>
     </div>
+    <h2 style="margin:16px 0 10px">Your crew</h2>
+    <div class="card"><div class="crew-list" id="crewList"></div></div>
   </section>
 </div>
 
@@ -1924,11 +1960,39 @@ function draw() {
     </div>`;
   }).join('');
 
-  $('#wHist').innerHTML = D.withdrawals.length
-    ? D.withdrawals.map(w =>
-        `<div><span>${fmt(w.amount)} PIRATE · ${new Date(w.created_at * 1000).toLocaleDateString()}</span><span class="tag">${w.status}</span></div>`
-      ).join('')
+    $('#wHist').innerHTML = D.withdrawals.length
+    ? D.withdrawals.map(w => {
+        const st = w.status === 'paid' ? 'st-ok' : w.status === 'pending' ? 'st-wait' : 'st-bad';
+        const label = w.status === 'paid' ? 'Paid' : w.status === 'pending' ? 'Pending' : 'Rejected';
+        const reason = (w.status === 'rejected' && w.reject_reason)
+          ? `<span class="reason">Reason: ${String(w.reject_reason).replace(/</g,'&lt;')}</span>` : '';
+        return `<div class="hist-row"><b>${fmt(w.amount)} PIRATE</b> · <span class="${st}">${label}</span>${reason}</div>`;
+      }).join('')
     : '<p class="mu tiny">No withdrawals yet.</p>';
+
+  // announcements
+  const annBox = $('#annBox');
+  if (annBox) {
+    const anns = D.announcements || [];
+    annBox.innerHTML = anns.length
+      ? anns.map(a => {
+          const when = a.created_at ? new Date(a.created_at * 1000).toLocaleDateString() : '';
+          return `<div class="ann-item"><div class="ico">📣</div><div><b>${String(a.title||'Notice').replace(/</g,'&lt;')}</b><p>${String(a.body||'').replace(/</g,'&lt;')}</p><small>${when}</small></div></div>`;
+        }).join('')
+      : '';
+  }
+  // crew
+  const crew = $('#crewList');
+  if (crew) {
+    const list = D.referralList || [];
+    crew.innerHTML = list.length
+      ? list.map(r => {
+          const name = r.username ? '@'+r.username : (r.name || r.id);
+          const st = r.active ? '<span class="chip y" style="font-size:10px">Active</span>' : '<span class="mu tiny">Joined</span>';
+          return `<div class="crew-row"><div class="av2">${String(name).replace('@','')[0]||'?'}</div><div class="meta"><b>${String(name).replace(/</g,'&lt;')}</b><small>${r.active?'Miner active':'Waiting for activate'}</small></div>${st}</div>`;
+        }).join('')
+      : '<p class="mu tiny">No friends yet. Share your invite link.</p>';
+  }
 
   const ci = D.checkin;
   const cyc = ci.doneToday ? ((ci.streak - 1) % 7) + 1 : ci.streak % 7;
