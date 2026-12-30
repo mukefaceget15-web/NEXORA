@@ -1163,6 +1163,8 @@ body div[style*="position: absolute"][class*="ton"] {
     <h2 style="margin:16px 0 10px">Channels</h2>
     <p class="mu tiny" style="margin:-4px 0 10px">Join & claim +50 PIRATE every 24 hours</p>
     <div id="chList"></div>
+    <h2 style="margin:16px 0 10px">Apps</h2>
+    <div id="extList"></div>
   </section>
 
 
@@ -1652,6 +1654,26 @@ $('#chList').onclick = e => {
   }
 };
 
+$('#extList') && ($('#extList').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const id = b.dataset.ext;
+  if (!id) return;
+  const task = (D.config.extTasks || []).find(t => t.id === id);
+  if (!task) return;
+  if (b.dataset.s === 'open') {
+    const url = task.url;
+    if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
+    else if (tg && tg.openLink) tg.openLink(url);
+    else open(url);
+    b.dataset.s = 'claim';
+    b.textContent = 'Claim';
+    return;
+  }
+  run(() => api('/api/task/ext', { id }), 'Reward added');
+});
+
+
 /* boost UI removed */
 const bAmt = { value: '' };
 const rig = () => '';
@@ -1959,6 +1981,22 @@ function draw() {
       ${btn}
     </div>`;
   }).join('');
+  const extBox = $('#extList');
+  if (extBox) {
+    const tasks = c.extTasks || [];
+    const done = D.extTasksDone || [];
+    extBox.innerHTML = tasks.map((t, i) => {
+      const claimed = !!done[i];
+      const btn = claimed
+        ? '<span class="done" style="color:#3dd68c;font-weight:800">✓</span>'
+        : `<button class="sm" data-ext="${t.id}" data-s="open">Open</button>`;
+      return `<div class="tk" style="border-color:${claimed ? '#2a4a38' : '#2e2e2e'}">
+      <div class="ico" style="background:linear-gradient(145deg,#1a1508,#0a0a0a);border:1px solid #3d3018">🤖</div>
+      <div style="flex:1"><b>${t.title || 'App task'}</b><br><span class="rw">+${t.reward || 50} ${COIN}</span></div>
+      ${btn}
+    </div>`;
+    }).join('') || '<p class="mu tiny">No app tasks</p>';
+  }
 
     $('#wHist').innerHTML = D.withdrawals.length
     ? D.withdrawals.map(w => {
