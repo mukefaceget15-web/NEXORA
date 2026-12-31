@@ -977,6 +977,25 @@ body div[style*="position: absolute"][class*="ton"] {
 .hist-row .st-ok{color:#3dd68c}.hist-row .st-wait{color:#e8b447}.hist-row .st-bad{color:#ff5c6a}
 .hist-row .reason{display:block;margin-top:4px;color:#ff8a95;font-size:11px;line-height:1.4}
 
+/* tidy layout: mine, tasks, invite */
+:is(#v-mine,#v-tasks,#v-profile) .card{margin:0 0 14px;padding:16px;border-radius:18px;border:1px solid #e8b4472e;background:linear-gradient(180deg,#17140d,#0e0d0a);box-shadow:inset 0 1px 0 #ffffff0a,0 8px 20px #0005}
+:is(#v-mine,#v-tasks,#v-profile) .card.info{display:block;padding:11px 14px;font-size:12px;line-height:1.6;background:#e8b4470d;border:0;border-left:3px solid #e8b447;border-radius:10px;box-shadow:none}
+:is(#v-tasks,#v-profile)>h2{display:flex;align-items:center;gap:10px;margin:22px 2px 12px!important;font-size:21px;color:#f3cc6a}
+:is(#v-tasks,#v-profile)>h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#e8b44755,transparent)}
+:is(#v-mine,#v-tasks,#v-profile) .btn{width:100%;min-height:48px;border-radius:14px;font-weight:800;transition:transform .12s}
+:is(#v-mine,#v-tasks,#v-profile) .btn:active{transform:translateY(2px)}
+#v-tasks .days{gap:6px;margin:14px 0}
+#v-tasks .day{border-radius:12px;text-align:center}
+#v-profile .me{text-align:center;padding:22px 16px}
+#v-profile .av{margin:0 auto 10px;border:2px solid #e8b447;box-shadow:0 0 0 5px #e8b44722}
+#v-profile .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+#v-profile .tile{padding:14px 6px;text-align:center;border-radius:14px;background:#14120c;border:1px solid #e8b4472e}
+#v-profile .tile b{display:block;font-size:22px;color:#ffe3a0}
+#v-profile .steps{display:grid;gap:8px;margin:12px 0}
+#v-profile .steps>div{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#0006}
+#v-profile .steps b{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:#e8b447;color:#231503}
+#v-profile .link{display:flex;gap:8px;margin-bottom:12px}
+#v-profile .link input{flex:1;min-width:0;padding:11px;border-radius:12px;border:1px dashed #e8b44766;background:#0006;color:inherit}
 </style>
 </head>
 <body>
@@ -1163,8 +1182,7 @@ body div[style*="position: absolute"][class*="ton"] {
     <h2 style="margin:16px 0 10px">Channels</h2>
     <p class="mu tiny" style="margin:-4px 0 10px">Join & claim +50 PIRATE every 24 hours</p>
     <div id="chList"></div>
-    <h2 style="margin:16px 0 10px">Apps</h2>
-    <div id="extList"></div>
+    <div id="extList" hidden></div>
   </section>
 
 
@@ -1382,7 +1400,7 @@ async function api(p, b) {
   if (d.maintenance && !document.getElementById('maint')) {
     const o = document.createElement('div');
     o.id = 'maint';
-    o.dir = 'rtl';
+    o.dir = 'auto';
     o.textContent = '🛠️ ' + d.error;
     o.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:32px;text-align:center;font-size:18px;line-height:2;background:#081a22;color:#f6ecd2';
     document.body.appendChild(o);
