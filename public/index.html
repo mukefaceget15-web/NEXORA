@@ -1379,6 +1379,14 @@ async function api(p, b) {
     body: b === undefined ? undefined : JSON.stringify(b)
   });
   const d = await r.json().catch(() => ({}));
+  if (d.maintenance && !document.getElementById('maint')) {
+    const o = document.createElement('div');
+    o.id = 'maint';
+    o.dir = 'rtl';
+    o.textContent = '🛠️ ' + d.error;
+    o.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:32px;text-align:center;font-size:18px;line-height:2;background:#081a22;color:#f6ecd2';
+    document.body.appendChild(o);
+  }
   if (!r.ok) {
     if (d && d.banned) {
       showBan(d.reason);
