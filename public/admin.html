@@ -232,6 +232,65 @@ tr:last-child td{border-bottom:0}
   .side button.nav{padding:8px 10px;font-size:10px}
 }
 
+
+/* FIX: always-visible nav buttons */
+.side button.nav,
+.side button.nav.out,
+aside.side button {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  color: #cfcfcf !important;
+  background: #141414 !important;
+  border: 1px solid #2a2a2a !important;
+  margin: 2px 0 !important;
+  min-height: 42px !important;
+  width: 100% !important;
+  cursor: pointer !important;
+}
+.side button.nav.on {
+  background: #ffffff !important;
+  color: #000000 !important;
+  border-color: #fff !important;
+}
+.side button.nav span.ico {
+  display: inline-block !important;
+  width: 22px !important;
+}
+.side .out { color: #ef4444 !important; }
+.app.on { display: grid !important; }
+#login { display: grid; }
+#app:not(.on) { display: none !important; }
+.btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  visibility: visible !important;
+  min-height: 40px !important;
+}
+@media(max-width:900px){
+  .side {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  .side nav {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    width: 100% !important;
+    overflow: visible !important;
+  }
+  .side button.nav {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    padding: 10px 12px !important;
+    font-size: 12px !important;
+  }
+  .side button.nav span.ico { display: none !important; }
+}
+
 </style>
 </head>
 <body>
@@ -258,6 +317,7 @@ tr:last-child td{border-bottom:0}
       <button class="nav" data-tab="wd"><span class="ico">◇</span>برداشت‌ها</button>
       <button class="nav" data-tab="pay"><span class="ico">₿</span>پرداخت‌ها</button>
       <button class="nav" data-tab="live"><span class="ico">⚡</span>واریز زنده</button>
+      <button class="nav" data-tab="maint"><span class="ico">🛠️</span>بروزرسانی</button>
     </nav>
     <button class="nav out" id="logout"><span class="ico">⏻</span>خروج</button>
   </aside>
@@ -412,6 +472,24 @@ tr:last-child td{border-bottom:0}
       </div>
     </section>
 
+  
+    <section id="tab-maint" hidden>
+      <div class="topbar"><h2>حالت بروزرسانی</h2></div>
+      <div class="card">
+        <p style="color:var(--mu);font-size:13px;line-height:1.7;margin-bottom:14px">
+          وقتی روشن باشد، همه کاربران صفحه «در حال بروزرسانی» می‌بینند.
+          فقط اکانت تلگرامی که در <b style="color:#fff">ADMIN_TELEGRAM_ID</b> تنظیم شده بتواند وارد ربات شود.
+        </p>
+        <div class="row">
+          <button class="btn r" id="maintOn">🔴 روشن کردن بروزرسانی</button>
+          <button class="btn g" id="maintOff">🟢 خاموش (عادی)</button>
+        </div>
+        <p id="maintState" style="margin:10px 0;font-size:13px;color:var(--dim)">وضعیت: —</p>
+        <div class="row"><textarea id="maintMsgIn" rows="3" placeholder="متن پیام برای کاربران…" style="flex:1;width:100%;background:#0a0a0a;border:1px solid var(--ln2);color:var(--tx);border-radius:12px;padding:12px;outline:none;resize:vertical"></textarea></div>
+        <div class="row"><button class="btn w" id="maintSaveMsg">ذخیره متن</button></div>
+      </div>
+    </section>
+
   </main>
 </div>
 
@@ -446,7 +524,7 @@ async function api(path, body) {
   if (!r.ok) throw new Error(d.error || 'Error ' + r.status);
   return d;
 }
-function showApp(){ $('#login').style.display='none'; $('#app').classList.add('on'); loadDash(); }
+function showApp(){ const login=$('#login'); if(login) login.style.display='none'; const app=$('#app'); if(app){ app.classList.add('on'); app.style.display='grid'; } loadDash(); }
 function showLogin(){ $('#login').style.display=''; $('#app').classList.remove('on'); }
 
 $('#loginBtn').onclick = async () => {
@@ -462,7 +540,7 @@ $$('.side button.nav[data-tab]').forEach(b => {
   b.onclick = () => {
     $$('.side button.nav[data-tab]').forEach(x => x.classList.remove('on'));
     b.classList.add('on');
-    ['dash','users','ch','refs','ann','bc','wd','pay','live'].forEach(t => {
+    ['dash','users','ch','refs','ann','bc','wd','pay','live','maint'].forEach(t => {
       const el = $('#tab-'+t); if (el) el.hidden = t !== b.dataset.tab;
     });
     if (b.dataset.tab==='dash') loadDash();
@@ -474,6 +552,7 @@ $$('.side button.nav[data-tab]').forEach(b => {
     if (b.dataset.tab==='refs') loadRefs();
     if (b.dataset.tab==='ann') loadAnn();
     if (b.dataset.tab==='bc') {}
+    if (b.dataset.tab==='maint') loadMaint();
   };
 });
 
@@ -749,6 +828,39 @@ $('#bcSend') && ($('#bcSend').onclick = async () => {
     toast(e.message);
   }
   $('#bcSend').disabled = false;
+});
+
+
+async function loadMaint() {
+  try {
+    const d = await api('/api/admin/maintenance');
+    $('#maintState').textContent = d.enabled
+      ? 'وضعیت: 🔴 روشن — کاربران عادی نمی‌توانند وارد شوند'
+      : 'وضعیت: 🟢 خاموش — ربات عادی است';
+    if (d.message) $('#maintMsgIn').value = d.message;
+  } catch (e) { toast(e.message); }
+}
+$('#maintOn') && ($('#maintOn').onclick = async () => {
+  if (!confirm('بروزرسانی روشن شود؟ کاربران صفحه بروزرسانی می‌بینند.')) return;
+  try {
+    await api('/api/admin/maintenance', { enabled: true });
+    toast('بروزرسانی روشن شد');
+    loadMaint();
+  } catch (e) { toast(e.message); }
+});
+$('#maintOff') && ($('#maintOff').onclick = async () => {
+  try {
+    await api('/api/admin/maintenance', { enabled: false });
+    toast('بروزرسانی خاموش شد');
+    loadMaint();
+  } catch (e) { toast(e.message); }
+});
+$('#maintSaveMsg') && ($('#maintSaveMsg').onclick = async () => {
+  try {
+    await api('/api/admin/maintenance', { message: $('#maintMsgIn').value });
+    toast('متن ذخیره شد');
+    loadMaint();
+  } catch (e) { toast(e.message); }
 });
 
 $('#modal').onclick=e=>{ if(e.target===$('#modal')) $('#modal').classList.remove('on'); };
