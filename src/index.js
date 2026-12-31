@@ -95,7 +95,26 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders() });
-    if (url.pathname === "/api/health") return json({ ok: true, app: "PIRATE", hasBotToken: Boolean(env.TELEGRAM_BOT_TOKEN), hasPayAddress: Boolean(env.PAY_ADDRESS), hasTonKey: Boolean(env.TONCENTER_API_KEY), hasDb: Boolean(env.DB), hasAdmin: Boolean(env.ADMIN_SECRET) });
+    if (url.pathname === "/api/health") {
+      let maint = false;
+      try {
+        if (env.DB) {
+          await ensureSchema(env.DB);
+          const r = await env.DB.prepare("SELECT value FROM app_settings WHERE key = ?").bind("maintenance").first();
+          maint = r && r.value === "1";
+        }
+      } catch (e) {}
+      return json({
+        ok: true, app: "PIRATE",
+        hasBotToken: Boolean(env.TELEGRAM_BOT_TOKEN),
+        hasPayAddress: Boolean(env.PAY_ADDRESS),
+        hasTonKey: Boolean(env.TONCENTER_API_KEY),
+        hasDb: Boolean(env.DB),
+        hasAdmin: Boolean(env.ADMIN_SECRET),
+        hasAdminTelegramId: Boolean(String(env.ADMIN_TELEGRAM_ID || env.ADMIN_IDS || "").trim()),
+        maintenance: maint
+      });
+    }
     if (url.pathname === "/api/telegram/webhook" && request.method === "POST") return handleTelegramWebhook(request, env);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
 
@@ -123,16 +142,20 @@ export default {
       if (banned && Number(banned.is_banned)) {
         return json({ banned: true, reason: banned.ban_reason || "Account suspended by admin" }, 403);
       }
-      // maintenance mode — only ADMIN_TELEGRAM_ID can use the app
-      const maint = (await getSetting(env.DB, "maintenance", "0")) === "1";
-      if (maint && !isAdminTelegram(env, id)) {
-        const msg = await getSetting(env.DB, "maintenance_msg", "ربات در حال بروزرسانی است. کمی بعد دوباره تلاش کنید.");
+      // maintenance mode — only when enabled AND ADMIN_TELEGRAM_ID is configured
+      let maint = false;
+      try { maint = (await getSetting(env.DB, "maintenance", "0")) === "1"; } catch (e) { maint = false; }
+      const adminOk = isAdminTelegram(env, id);
+      const hasAdminId = Boolean(String(env.ADMIN_TELEGRAM_ID || env.ADMIN_IDS || "").trim());
+      if (maint && hasAdminId && !adminOk) {
+        let msg = "ربات در حال بروزرسانی است. کمی بعد دوباره تلاش کنید.";
+        try { msg = await getSetting(env.DB, "maintenance_msg", msg); } catch (e) {}
         return json({ maintenance: true, message: msg }, 503);
       }
       if (p === "/api/me" && m === "GET") {
         const st = await state(env, id, C);
         st.maintenance = maint;
-        st.isAdminUser = isAdminTelegram(env, id);
+        st.isAdminUser = adminOk;
         return json(st);
       }
       if (p === "/api/wallet/link" && m === "POST") return await walletLink(request, env, id);
@@ -190,14 +213,23 @@ async function state(env, id, C) {
     const left = ts ? Math.max(0, 86400 - (tnow - ts)) : 0;
     return { done: left > 0, left };
   });
-  const wd = await env.DB.prepare("SELECT amount, status, created_at, reject_reason FROM withdrawals WHERE telegram_id = ? ORDER BY id DESC LIMIT 8").bind(id).all();
-  const refRows = await env.DB.prepare(
-    `SELECT telegram_id, username, first_name, mining_started_at, created_at, balance_pirate
-     FROM users WHERE referrer_id = ? ORDER BY created_at DESC LIMIT 50`
-  ).bind(id).all();
-  const anns = await env.DB.prepare(
-    "SELECT id, title, body, created_at FROM announcements WHERE active = 1 ORDER BY id DESC LIMIT 10"
-  ).all();
+  let wd = { results: [] }, refRows = { results: [] }, anns = { results: [] };
+  try {
+    wd = await env.DB.prepare("SELECT amount, status, created_at, reject_reason FROM withdrawals WHERE telegram_id = ? ORDER BY id DESC LIMIT 8").bind(id).all();
+  } catch (e) {
+    try { wd = await env.DB.prepare("SELECT amount, status, created_at FROM withdrawals WHERE telegram_id = ? ORDER BY id DESC LIMIT 8").bind(id).all(); } catch (e2) {}
+  }
+  try {
+    refRows = await env.DB.prepare(
+      `SELECT telegram_id, username, first_name, mining_started_at, created_at, balance_pirate
+       FROM users WHERE referrer_id = ? ORDER BY created_at DESC LIMIT 50`
+    ).bind(id).all();
+  } catch (e) {}
+  try {
+    anns = await env.DB.prepare(
+      "SELECT id, title, body, created_at FROM announcements WHERE active = 1 ORDER BY id DESC LIMIT 10"
+    ).all();
+  } catch (e) {}
   const today = new Date().toISOString().slice(0, 10);
   const ci = await checkinInfo(env, id);
   let liveFeedNames = [];
