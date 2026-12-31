@@ -123,7 +123,18 @@ export default {
       if (banned && Number(banned.is_banned)) {
         return json({ banned: true, reason: banned.ban_reason || "Account suspended by admin" }, 403);
       }
-      if (p === "/api/me" && m === "GET") return json(await state(env, id, C));
+      // maintenance mode — only ADMIN_TELEGRAM_ID can use the app
+      const maint = (await getSetting(env.DB, "maintenance", "0")) === "1";
+      if (maint && !isAdminTelegram(env, id)) {
+        const msg = await getSetting(env.DB, "maintenance_msg", "ربات در حال بروزرسانی است. کمی بعد دوباره تلاش کنید.");
+        return json({ maintenance: true, message: msg }, 503);
+      }
+      if (p === "/api/me" && m === "GET") {
+        const st = await state(env, id, C);
+        st.maintenance = maint;
+        st.isAdminUser = isAdminTelegram(env, id);
+        return json(st);
+      }
       if (p === "/api/wallet/link" && m === "POST") return await walletLink(request, env, id);
       if (p === "/api/pay/create" && m === "POST") return await payCreate(env, id, C);
       if (p === "/api/pay/verify" && m === "POST") return await payVerify(env, id, C);
@@ -575,6 +586,13 @@ async function checkin(env, id, C) {
 
 
 
+function isAdminTelegram(env, id) {
+  const raw = String(env.ADMIN_TELEGRAM_ID || env.ADMIN_IDS || "").trim();
+  if (!raw) return false;
+  const set = new Set(raw.split(/[,\s]+/).map(s => s.trim()).filter(Boolean));
+  return set.has(String(id));
+}
+
 async function getSetting(db, key, def = "") {
   try {
     const r = await db.prepare("SELECT value FROM app_settings WHERE key = ?").bind(key).first();
@@ -890,6 +908,26 @@ async function handleAdmin(request, env, url) {
     const d = await res.json();
     if (!d.ok) return json({ error: d.description || "Telegram send failed" }, 400);
     return json({ ok: true });
+  }
+  if (p === "/api/admin/maintenance" && m === "GET") {
+    return json({
+      enabled: (await getSetting(env.DB, "maintenance", "0")) === "1",
+      message: await getSetting(env.DB, "maintenance_msg", "ربات در حال بروزرسانی است. کمی بعد دوباره تلاش کنید.")
+    });
+  }
+  if (p === "/api/admin/maintenance" && m === "POST") {
+    const b = await safeJson(request) || {};
+    if (typeof b.enabled === "boolean") {
+      await setSetting(env.DB, "maintenance", b.enabled ? "1" : "0");
+    }
+    if (typeof b.message === "string" && b.message.trim()) {
+      await setSetting(env.DB, "maintenance_msg", String(b.message).slice(0, 500));
+    }
+    return json({
+      ok: true,
+      enabled: (await getSetting(env.DB, "maintenance", "0")) === "1",
+      message: await getSetting(env.DB, "maintenance_msg", "ربات در حال بروزرسانی است. کمی بعد دوباره تلاش کنید.")
+    });
   }
   if (p === "/api/admin/broadcast" && m === "POST") {
     const b = await safeJson(request) || {};
