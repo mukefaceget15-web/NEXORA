@@ -95,26 +95,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders() });
-    if (url.pathname === "/api/health") {
-      let maint = false;
-      try {
-        if (env.DB) {
-          await ensureSchema(env.DB);
-          const r = await env.DB.prepare("SELECT value FROM app_settings WHERE key = ?").bind("maintenance").first();
-          maint = r && r.value === "1";
-        }
-      } catch (e) {}
-      return json({
-        ok: true, app: "PIRATE",
-        hasBotToken: Boolean(env.TELEGRAM_BOT_TOKEN),
-        hasPayAddress: Boolean(env.PAY_ADDRESS),
-        hasTonKey: Boolean(env.TONCENTER_API_KEY),
-        hasDb: Boolean(env.DB),
-        hasAdmin: Boolean(env.ADMIN_SECRET),
-        hasAdminTelegramId: Boolean(String(env.ADMIN_TELEGRAM_ID || env.ADMIN_IDS || "").trim()),
-        maintenance: maint
-      });
-    }
+    if (url.pathname === "/api/health") return json({ ok: true, app: "PIRATE", hasBotToken: Boolean(env.TELEGRAM_BOT_TOKEN), hasPayAddress: Boolean(env.PAY_ADDRESS), hasTonKey: Boolean(env.TONCENTER_API_KEY), hasDb: Boolean(env.DB), hasAdmin: Boolean(env.ADMIN_SECRET) });
     if (url.pathname === "/api/telegram/webhook" && request.method === "POST") return handleTelegramWebhook(request, env);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
 
@@ -142,22 +123,7 @@ export default {
       if (banned && Number(banned.is_banned)) {
         return json({ banned: true, reason: banned.ban_reason || "Account suspended by admin" }, 403);
       }
-      // maintenance mode — only when enabled AND ADMIN_TELEGRAM_ID is configured
-      let maint = false;
-      try { maint = (await getSetting(env.DB, "maintenance", "0")) === "1"; } catch (e) { maint = false; }
-      const adminOk = isAdminTelegram(env, id);
-      const hasAdminId = Boolean(String(env.ADMIN_TELEGRAM_ID || env.ADMIN_IDS || "").trim());
-      if (maint && hasAdminId && !adminOk) {
-        let msg = "ربات در حال بروزرسانی است. کمی بعد دوباره تلاش کنید.";
-        try { msg = await getSetting(env.DB, "maintenance_msg", msg); } catch (e) {}
-        return json({ maintenance: true, message: msg }, 503);
-      }
-      if (p === "/api/me" && m === "GET") {
-        const st = await state(env, id, C);
-        st.maintenance = maint;
-        st.isAdminUser = adminOk;
-        return json(st);
-      }
+      if (p === "/api/me" && m === "GET") return json(await state(env, id, C));
       if (p === "/api/wallet/link" && m === "POST") return await walletLink(request, env, id);
       if (p === "/api/pay/create" && m === "POST") return await payCreate(env, id, C);
       if (p === "/api/pay/verify" && m === "POST") return await payVerify(env, id, C);
@@ -643,6 +609,8 @@ async function handleAdmin(request, env, url) {
   const C = cfg(env);
 
   if (p === "/api/admin/stats" && m === "GET") {
+    // ensure app is open for users (clear accidental maintenance lock)
+    try { await setSetting(env.DB, "maintenance", "0"); } catch (e) {}
     const users = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
     const active = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE mining_started_at IS NOT NULL").first();
     const banned = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE is_banned = 1").first();
