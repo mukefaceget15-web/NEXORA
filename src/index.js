@@ -7,7 +7,7 @@ function cfg(env) {
   return {
     baseRate: num(env.MINING_DAILY_RATE, 600),
     boostPer1k: num(env.BOOST_PER_1K, 100),
-    refBonus: num(env.REF_BONUS, 1000),
+    refBonus: num(env.REF_BONUS, 500),
     minWithdraw: num(env.MIN_WITHDRAW, 10000),
     adReward: num(env.AD_REWARD, 50),
     adLimit: num(env.AD_LIMIT, 5),
@@ -16,14 +16,7 @@ function cfg(env) {
     withdrawFeeNano: String(env.WITHDRAW_FEE_NANO || "75000000"), // 0.075 TON
     channelReward: num(env.CHANNEL_REWARD, 50),
     channels: [env.CHANNEL_1 || "@Piratemainr", env.CHANNEL_2, env.CHANNEL_3].filter(Boolean),
-    extTasks: [
-      {
-        id: "woof",
-        title: env.EXT_TASK_1_TITLE || "Open Woof App",
-        url: env.EXT_TASK_1_URL || "https://t.me/WoofCompanyBot/app?startapp=r6861548933",
-        reward: num(env.EXT_TASK_1_REWARD, 50)
-      }
-    ].filter(t => t.url)
+    extTasks: [].filter(t => t.url)
   };
 }
 
@@ -125,7 +118,7 @@ export default {
       }
       // Maintenance: everyone except the owner is turned away.
       if (String(env.ADMIN_TELEGRAM_ID || "") !== id && (await getSetting(env.DB, "maintenance", "0")) === "1") {
-        return json({ maintenance: true, error: await getSetting(env.DB, "maintenance_msg", "ربات در حال بروزرسانی است. کمی بعد دوباره تلاش کنید.") }, 503);
+        return json({ maintenance: true, error: await getSetting(env.DB, "maintenance_msg", "The bot is being updated. Please try again shortly.") }, 503);
       }
       if (p === "/api/me" && m === "GET") return json(await state(env, id, C));
       if (p === "/api/wallet/link" && m === "POST") return await walletLink(request, env, id);
@@ -914,7 +907,7 @@ async function handleAdmin(request, env, url) {
   if (p === "/api/admin/maintenance" && m === "GET") {
     return json({
       enabled: (await getSetting(env.DB, "maintenance", "0")) === "1",
-      message: await getSetting(env.DB, "maintenance_msg", "ربات در حال بروزرسانی است. کمی بعد دوباره تلاش کنید.")
+      message: await getSetting(env.DB, "maintenance_msg", "The bot is being updated. Please try again shortly.")
     });
   }
   if (p === "/api/admin/maintenance" && m === "POST") {
@@ -928,7 +921,7 @@ async function handleAdmin(request, env, url) {
     return json({
       ok: true,
       enabled: (await getSetting(env.DB, "maintenance", "0")) === "1",
-      message: await getSetting(env.DB, "maintenance_msg", "ربات در حال بروزرسانی است. کمی بعد دوباره تلاش کنید.")
+      message: await getSetting(env.DB, "maintenance_msg", "The bot is being updated. Please try again shortly.")
     });
   }
   if (p === "/api/admin/broadcast" && m === "POST") {
