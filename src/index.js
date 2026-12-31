@@ -123,6 +123,10 @@ export default {
       if (banned && Number(banned.is_banned)) {
         return json({ banned: true, reason: banned.ban_reason || "Account suspended by admin" }, 403);
       }
+      // Maintenance: everyone except the owner is turned away.
+      if (String(env.ADMIN_TELEGRAM_ID || "") !== id && (await getSetting(env.DB, "maintenance", "0")) === "1") {
+        return json({ maintenance: true, error: await getSetting(env.DB, "maintenance_msg", "ربات در حال بروزرسانی است. کمی بعد دوباره تلاش کنید.") }, 503);
+      }
       if (p === "/api/me" && m === "GET") return json(await state(env, id, C));
       if (p === "/api/wallet/link" && m === "POST") return await walletLink(request, env, id);
       if (p === "/api/pay/create" && m === "POST") return await payCreate(env, id, C);
@@ -609,8 +613,6 @@ async function handleAdmin(request, env, url) {
   const C = cfg(env);
 
   if (p === "/api/admin/stats" && m === "GET") {
-    // ensure app is open for users (clear accidental maintenance lock)
-    try { await setSetting(env.DB, "maintenance", "0"); } catch (e) {}
     const users = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
     const active = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE mining_started_at IS NOT NULL").first();
     const banned = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE is_banned = 1").first();
