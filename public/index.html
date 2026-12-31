@@ -1719,7 +1719,7 @@ function showMaint(msg) {
   const m = document.getElementById('maintMsg');
   if (m) m.textContent = msg || 'ربات در حال بروزرسانی است. کمی بعد دوباره تلاش کنید.';
   el.hidden = false;
-  el.style.display = 'flex';
+  el.style.display = 'flex'; // only when API says maintenance
   try { document.getElementById('boot')?.classList.add('hide'); } catch (e) {}
   try { document.querySelector('.app')?.style && (document.querySelector('.app').style.display = 'none'); } catch (e) {}
   try { document.querySelector('nav')?.style && (document.querySelector('nav').style.display = 'none'); } catch (e) {}
