@@ -131,7 +131,6 @@ export default {
       if (p === "/api/task/ad/start" && m === "POST") return await adStart(env, id, C);
       if (p === "/api/task/ad/claim" && m === "POST") return await adClaim(env, id, C);
       if (p === "/api/task/channel" && m === "POST") return await channelClaim(request, env, id, C);
-      if (p === "/api/wheel" && m === "POST") return await wheelSpin(env, id, C);
       if (p === "/api/task/ext" && m === "POST") return await extTaskClaim(request, env, id, C);
       if (p === "/api/withdraw" && m === "POST") return await withdraw(request, env, id, C);
       if (p === "/api/withdraw/verify" && m === "POST") return await withdrawVerify(env, id, C);
@@ -221,7 +220,6 @@ async function state(env, id, C) {
     ads: { count: u.ad_day === today ? u.ad_count : 0, limit: C.adLimit },
     channelsDone: channelsData.map(x => x.done),
     channelsData,
-    wheelUsed: keys.includes("wheel_free"),
     extTasksDone: (C.extTasks || []).map(t => keys.includes("ext_" + t.id)),
     withdrawals: wd.results || [],
     referralList: (refRows.results || []).map(r => ({
@@ -1019,14 +1017,4 @@ async function walletVerify(request, env, id, C) {
   const bonus = await holderBonus(env, { wallet_verified: 1, wallet_address: address });
   await env.DB.prepare("UPDATE users SET holder_bonus = ? WHERE telegram_id = ?").bind(bonus || 0, id).run();
   return json(await state(env, id, C));
-}
-
-/* ---------- one free wheel spin per user ---------- */
-const WHEEL = [300, 600, 50, 150]; // equal chance, same order as drawn in the page
-async function wheelSpin(env, id, C) {
-  const index = crypto.getRandomValues(new Uint32Array(1))[0] % WHEEL.length;
-  const ins = await env.DB.prepare("INSERT OR IGNORE INTO tasks_done (telegram_id, task_key, created_at) VALUES (?, 'wheel_free', ?)").bind(id, now()).run();
-  if (!ins.meta.changes) return json({ error: "Free spin already used" }, 409);
-  await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ? WHERE telegram_id = ?").bind(WHEEL[index], id).run();
-  return json({ index, prize: WHEEL[index] });
 }
