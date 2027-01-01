@@ -996,32 +996,12 @@ body div[style*="position: absolute"][class*="ton"] {
 #v-profile .steps b{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:#e8b447;color:#231503}
 #v-profile .link{display:flex;gap:8px;margin-bottom:12px}
 #v-profile .link input{flex:1;min-width:0;padding:11px;border-radius:12px;border:1px dashed #e8b44766;background:#0006;color:inherit}
-
-/* Lucky Wheel */
-.wheel-wrap{display:flex;flex-direction:column;align-items:center;padding:8px 0 4px}
-.wheel-stage{position:relative;width:min(280px,78vw);height:min(280px,78vw);margin:0 auto 12px}
-.wheel-pointer{
-  position:absolute;top:-6px;left:50%;transform:translateX(-50%);z-index:5;
-  width:0;height:0;border-left:12px solid transparent;border-right:12px solid transparent;
-  border-top:22px solid #f5d078;filter:drop-shadow(0 2px 4px #000a);
-}
-.wheel-disk{
-  width:100%;height:100%;border-radius:50%;
-  border:4px solid #e8b447;box-shadow:0 0 0 6px #1a1508,0 12px 40px #000a,0 0 30px #e8b44733;
-  transition:transform 4.2s cubic-bezier(.12,.75,.08,1);
-  background:#0a0a0a;
-  position:relative;overflow:hidden;
-}
-.wheel-disk svg{width:100%;height:100%;display:block}
-.wheel-center{
-  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;
-  width:52px;height:52px;border-radius:50%;
-  background:linear-gradient(145deg,#f5d078,#c9922a);color:#1a1200;
-  display:grid;place-items:center;font-weight:900;font-size:11px;
-  box-shadow:0 4px 16px #e8b44766;border:2px solid #fff6;
-}
-.wheel-hint{text-align:center;font-size:12px;color:#8b8b8b;margin-bottom:8px}
-
+.wheelbox{text-align:center}
+.wheel{position:relative;width:230px;height:230px;margin:16px auto}
+.wheel i{position:absolute;z-index:2;top:-8px;left:50%;margin-left:-11px;border:11px solid transparent;border-top:20px solid #f6ecd2}
+#whl{width:100%;height:100%;border-radius:50%;border:7px solid #e8b447;box-shadow:0 0 26px #e8b44755;background:conic-gradient(#7a5213 0 90deg,#a8322a 0 180deg,#12404d 0 270deg,#23775a 0);transition:transform 4.5s cubic-bezier(.15,.8,.1,1)}
+#whl span{position:absolute;inset:0;display:flex;justify-content:center;padding-top:28px;font:800 22px var(--bf);color:#fff;transform:rotate(45deg)}
+#whl span:nth-child(2){transform:rotate(135deg)}#whl span:nth-child(3){transform:rotate(225deg)}#whl span:nth-child(4){transform:rotate(315deg)}
 </style>
 </head>
 <body>
@@ -1176,6 +1156,12 @@ body div[style*="position: absolute"][class*="ton"] {
 
   <!-- TASKS -->
   <section class="view" id="v-tasks">
+    <div class="card wheelbox">
+      <h2>Lucky wheel</h2>
+      <div class="wheel"><i></i><div id="whl"><span>300</span><span>600</span><span>50</span><span>150</span></div></div>
+      <button class="btn" id="spinBtn">SPIN FOR FREE</button>
+      <p class="mu tiny" style="margin-top:8px">One free spin per account. Each prize has an equal chance.</p>
+    </div>
     <div class="card info">ℹ️ Complete tasks to earn free PIRATE. Join the channel first, then tap the button to get your reward.</div>
     <div class="card hero" style="background:linear-gradient(145deg,#1a1508,#0e0e0e);border-color:#3d3018">
       <div class="mark">
@@ -1203,26 +1189,6 @@ body div[style*="position: absolute"][class*="ton"] {
       </div>
       <div class="days" id="days"></div>
       <button class="btn g" id="ciBtn" style="margin-top:4px">CLAIM TODAY</button>
-    </div>
-
-    
-    <div class="card" id="wheelCard" style="margin-top:14px">
-      <div class="row" style="margin-bottom:8px">
-        <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(145deg,#1a1508,#0a0a0a);border:1px solid #3d3018;display:grid;place-items:center;flex:none;font-size:20px">🎡</div>
-        <div style="flex:1">
-          <b style="font-size:14px">Lucky Wheel</b>
-          <p class="mu tiny" id="wheelSub">First spin free · then 0.1 TON</p>
-        </div>
-      </div>
-      <div class="wheel-wrap">
-        <div class="wheel-stage">
-          <div class="wheel-pointer"></div>
-          <div class="wheel-disk" id="wheelDisk"></div>
-          <div class="wheel-center">SPIN</div>
-        </div>
-        <p class="wheel-hint" id="wheelHint">Prizes coming soon — spin to try</p>
-        <button class="btn g" id="wheelBtn" style="margin-top:4px">SPIN FREE</button>
-      </div>
     </div>
 
     <h2 style="margin:16px 0 10px">Channels</h2>
@@ -1443,25 +1409,19 @@ async function api(p, b) {
     body: b === undefined ? undefined : JSON.stringify(b)
   });
   const d = await r.json().catch(() => ({}));
-  if (d.maintenance) {
-    if (!document.getElementById('maint')) {
-      const o = document.createElement('div');
-      o.id = 'maint';
-      o.dir = 'auto';
-      o.innerHTML = '<div style="max-width:280px"><div style="font-size:40px;margin-bottom:12px">🛠️</div><div style="font-size:18px;font-weight:800;margin-bottom:8px">در حال بروزرسانی</div><div style="font-size:14px;opacity:.85;line-height:1.7"></div></div>';
-      o.querySelector('div div:last-child').textContent = d.message || d.error || 'ربات در حال بروزرسانی است. کمی بعد دوباره تلاش کنید.';
-      o.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:32px;text-align:center;background:#081a22;color:#f6ecd2';
-      document.body.appendChild(o);
-      try { document.querySelector('.app') && (document.querySelector('.app').style.display = 'none'); } catch (e) {}
-      try { document.querySelector('nav') && (document.querySelector('nav').style.display = 'none'); } catch (e) {}
-    }
+  if (d.maintenance && !document.getElementById('maint')) {
+    const o = document.createElement('div');
+    o.id = 'maint';
+    o.dir = 'auto';
+    o.textContent = '🛠️ ' + d.error;
+    o.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:32px;text-align:center;font-size:18px;line-height:2;background:#081a22;color:#f6ecd2';
+    document.body.appendChild(o);
   }
   if (!r.ok) {
     if (d && d.banned) {
       showBan(d.reason);
       throw new Error(d.reason || 'Banned');
     }
-    if (d && d.maintenance) throw new Error(d.message || d.error || 'Maintenance');
     throw new Error(d.error || 'Something went wrong');
   }
   return d;
@@ -1674,6 +1634,24 @@ async function activate() {
   }
 }
 $('#actBtn').onclick = activate;
+let spinning = false;
+$('#spinBtn').onclick = async () => {
+  if (spinning) return;
+  spinning = true;
+  $('#spinBtn').disabled = true;
+  try {
+    const r = await api('/api/wheel', {});
+    $('#whl').style.transform = `rotate(${1800 - (45 + r.index * 90)}deg)`;
+    await sleep(4700);
+    await run(() => api('/api/me'), `You won ${r.prize} PIRATE`);
+  } catch (e) { toast(e.message); }
+  spinning = false;
+};
+setInterval(() => {
+  if (!D || spinning) return;
+  $('#spinBtn').disabled = D.wheelUsed;
+  $('#spinBtn').textContent = D.wheelUsed ? 'FREE SPIN USED' : 'SPIN FOR FREE';
+}, 500);
 async function askProof() {
   if (!tc || !tg || !tg.initData) return;
   tc.setConnectRequestParameters({ state: 'loading' });
@@ -1998,125 +1976,8 @@ function startLiveFeed(cfg, names) {
   tickLiveBig();
 }
 
-
-/* lucky wheel */
-const WHEEL_N = 8;
-const WHEEL_COLORS = ['#1a1508','#2a2010','#1a1508','#2a2010','#1a1508','#2a2010','#1a1508','#2a2010'];
-function buildWheel() {
-  const disk = $('#wheelDisk');
-  if (!disk || disk.dataset.built) return;
-  const labels = Array(WHEEL_N).fill('—');
-  const seg = 360 / WHEEL_N;
-  let paths = '', texts = '';
-  for (let i = 0; i < WHEEL_N; i++) {
-    const a0 = (i * seg - 90) * Math.PI / 180;
-    const a1 = ((i + 1) * seg - 90) * Math.PI / 180;
-    const x0 = 100 + 95 * Math.cos(a0), y0 = 100 + 95 * Math.sin(a0);
-    const x1 = 100 + 95 * Math.cos(a1), y1 = 100 + 95 * Math.sin(a1);
-    paths += `<path d="M100,100 L${x0},${y0} A95,95 0 0,1 ${x1},${y1} Z" fill="${WHEEL_COLORS[i]}" stroke="#e8b44744" stroke-width="0.5"/>`;
-    const mid = ((i + 0.5) * seg - 90) * Math.PI / 180;
-    const tx = 100 + 58 * Math.cos(mid), ty = 100 + 58 * Math.sin(mid);
-    texts += `<text x="${tx}" y="${ty}" text-anchor="middle" dominant-baseline="middle" fill="#f5d078" font-size="11" font-weight="700" font-family="DM Sans,sans-serif">${labels[i]}</text>`;
-  }
-  disk.innerHTML = `<svg viewBox="0 0 200 200">${paths}${texts}</svg>`;
-  disk.dataset.built = '1';
-}
-let wheelBusy = false, wheelRot = 0;
-function updateWheelBtn() {
-  const btn = $('#wheelBtn'), sub = $('#wheelSub'), hint = $('#wheelHint');
-  if (!btn || !D) return;
-  const freeUsed = !!D.wheelFreeUsed;
-  if (!freeUsed) {
-    btn.textContent = 'SPIN FREE';
-    btn.disabled = false;
-    if (sub) sub.textContent = 'First spin free · then 0.1 TON';
-    if (hint) hint.textContent = 'Prizes coming soon — spin to try';
-  } else {
-    btn.textContent = 'SPIN · 0.1 TON';
-    btn.disabled = false;
-    if (sub) sub.textContent = 'Free spin used · next costs 0.1 TON';
-    if (hint) hint.textContent = 'Pay 0.1 TON to spin again';
-  }
-}
-async function spinWheelTo(index) {
-  const disk = $('#wheelDisk');
-  if (!disk) return;
-  const seg = 360 / WHEEL_N;
-  // pointer at top; segment center should land under pointer
-  const target = 360 - (index * seg + seg / 2);
-  wheelRot = wheelRot + 360 * 5 + target - (wheelRot % 360);
-  disk.style.transform = `rotate(${wheelRot}deg)`;
-  await sleep(4300);
-}
-$('#wheelBtn') && ($('#wheelBtn').onclick = async () => {
-  if (wheelBusy || !D) return;
-  wheelBusy = true;
-  const btn = $('#wheelBtn');
-  if (btn) btn.disabled = true;
-  try {
-    buildWheel();
-    if (!D.wheelFreeUsed) {
-      const r = await api('/api/wheel/spin', { mode: 'free' });
-      await spinWheelTo(r.index | 0);
-      D = r;
-      t0 = Date.now();
-      updateWheelBtn();
-      draw();
-      toast('Landed on empty slot — prizes soon!');
-      confetti();
-    } else {
-      if (!wallet) {
-        toast('Connect wallet first');
-        go('wallet');
-        wheelBusy = false;
-        updateWheelBtn();
-        return;
-      }
-      const pay = await api('/api/wheel/create', {});
-      const feeNano = String(pay.feeNano || (D.config && D.config.wheelFeeNano) || '100000000');
-      toast('Pay 0.1 TON…');
-      await tc.sendTransaction({
-        validUntil: Math.floor(Date.now() / 1000) + 600,
-        messages: [{
-          address: D.config.payAddress,
-          amount: feeNano,
-          payload: commentBoc(pay.code)
-        }]
-      });
-      toast('Checking payment…');
-      let paid = false;
-      for (const w of [3,3,4,5,5,6,8,10,12]) {
-        await sleep(w * 1000);
-        try {
-          const v = await api('/api/wheel/verify', {});
-          if (v && v.ok) { paid = true; D = v; t0 = Date.now(); break; }
-        } catch (e) {}
-      }
-      if (!paid) {
-        toast('Payment not confirmed yet. Try again later.');
-        wheelBusy = false;
-        updateWheelBtn();
-        return;
-      }
-      const r = await api('/api/wheel/spin', { mode: 'paid' });
-      await spinWheelTo(r.index | 0);
-      D = r;
-      t0 = Date.now();
-      updateWheelBtn();
-      draw();
-      toast('Landed on empty slot — prizes soon!');
-      confetti();
-    }
-  } catch (e) {
-    toast(e.message || 'Spin failed');
-  }
-  wheelBusy = false;
-  updateWheelBtn();
-});
-
 function draw() {
   if (!D) return;
-  try { buildWheel(); updateWheelBtn(); } catch (e) {}
   const c = D.config, act = D.user.miningActive;
   const spent = Math.max(0, (D.rate - BASE) * 1000 / c.boostPer1k);
   const prog = (spent % 5000) / 5000;
