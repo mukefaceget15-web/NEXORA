@@ -7,7 +7,7 @@ function cfg(env) {
   return {
     baseRate: num(env.MINING_DAILY_RATE, 600),
     boostPer1k: num(env.BOOST_PER_1K, 100),
-    refBonus: num(env.REF_BONUS, 1000),
+    refBonus: num(env.REF_BONUS, 500),
     minWithdraw: num(env.MIN_WITHDRAW, 10000),
     adReward: num(env.AD_REWARD, 50),
     adLimit: num(env.AD_LIMIT, 5),
@@ -16,16 +16,7 @@ function cfg(env) {
     withdrawFeeNano: String(env.WITHDRAW_FEE_NANO || "75000000"), // 0.075 TON
     channelReward: num(env.CHANNEL_REWARD, 50),
     channels: [env.CHANNEL_1 || "@Piratemainr", env.CHANNEL_2, env.CHANNEL_3].filter(Boolean),
-    wheelFeeNano: String(env.WHEEL_FEE_NANO || "100000000"), // 0.1 TON after free spin
-    wheelSlots: [null, null, null, null, null, null, null, null], // empty prizes for now
-    extTasks: [
-      {
-        id: "woof",
-        title: env.EXT_TASK_1_TITLE || "Open Woof App",
-        url: env.EXT_TASK_1_URL || "https://t.me/WoofCompanyBot/app?startapp=r6861548933",
-        reward: num(env.EXT_TASK_1_REWARD, 50)
-      }
-    ].filter(t => t.url)
+    extTasks: [].filter(t => t.url)
   };
 }
 
@@ -125,13 +116,9 @@ export default {
       if (banned && Number(banned.is_banned)) {
         return json({ banned: true, reason: banned.ban_reason || "Account suspended by admin" }, 403);
       }
-      // maintenance mode from admin panel
-      let maint = false;
-      try { maint = (await getSetting(env.DB, "maintenance", "0")) === "1"; } catch (e) { maint = false; }
-      if (maint && !isAdminTelegram(env, id)) {
-        let msg = "ربات در حال بروزرسانی است. کمی بعد دوباره تلاش کنید.";
-        try { msg = await getSetting(env.DB, "maintenance_msg", msg); } catch (e) {}
-        return json({ maintenance: true, message: msg, error: msg }, 503);
+      // Maintenance: everyone except the owner is turned away.
+      if (String(env.ADMIN_TELEGRAM_ID || "") !== id && (await getSetting(env.DB, "maintenance", "0")) === "1") {
+        return json({ maintenance: true, error: await getSetting(env.DB, "maintenance_msg", "The bot is being updated. Please try again shortly.") }, 503);
       }
       if (p === "/api/me" && m === "GET") return json(await state(env, id, C));
       if (p === "/api/wallet/link" && m === "POST") return await walletLink(request, env, id);
@@ -144,13 +131,11 @@ export default {
       if (p === "/api/task/ad/start" && m === "POST") return await adStart(env, id, C);
       if (p === "/api/task/ad/claim" && m === "POST") return await adClaim(env, id, C);
       if (p === "/api/task/channel" && m === "POST") return await channelClaim(request, env, id, C);
+      if (p === "/api/wheel" && m === "POST") return await wheelSpin(env, id, C);
       if (p === "/api/task/ext" && m === "POST") return await extTaskClaim(request, env, id, C);
       if (p === "/api/withdraw" && m === "POST") return await withdraw(request, env, id, C);
       if (p === "/api/withdraw/verify" && m === "POST") return await withdrawVerify(env, id, C);
       if (p === "/api/checkin" && m === "POST") return await checkin(env, id, C);
-      if (p === "/api/wheel/create" && m === "POST") return await wheelCreate(env, id, C);
-      if (p === "/api/wheel/spin" && m === "POST") return await wheelSpin(request, env, id, C);
-      if (p === "/api/wheel/verify" && m === "POST") return await wheelVerify(env, id, C);
       return json({ error: "Not found" }, 404);
     } catch (e) {
       console.error(p, e);
@@ -236,9 +221,8 @@ async function state(env, id, C) {
     ads: { count: u.ad_day === today ? u.ad_count : 0, limit: C.adLimit },
     channelsDone: channelsData.map(x => x.done),
     channelsData,
+    wheelUsed: keys.includes("wheel_free"),
     extTasksDone: (C.extTasks || []).map(t => keys.includes("ext_" + t.id)),
-    wheelFreeUsed: keys.includes("wheel_free"),
-    wheelSpins: keys.filter(k => k === "wheel_free" || k.startsWith("wheel_paid_")).length,
     withdrawals: wd.results || [],
     referralList: (refRows.results || []).map(r => ({
       id: r.telegram_id,
@@ -250,7 +234,7 @@ async function state(env, id, C) {
     })),
     announcements: anns.results || [],
     config: {
-      payAddress: env.PAY_ADDRESS, payNano: C.payNano, withdrawFeeNano: C.withdrawFeeNano, wheelFeeNano: C.wheelFeeNano, minWithdraw: C.minWithdraw, boostPer1k: C.boostPer1k,
+      payAddress: env.PAY_ADDRESS, payNano: C.payNano, withdrawFeeNano: C.withdrawFeeNano, minWithdraw: C.minWithdraw, boostPer1k: C.boostPer1k,
       refBonus: C.refBonus, adReward: C.adReward, adSeconds: C.adSeconds, channelReward: C.channelReward, liveFeedIntensity: Number(await getSetting(env.DB, "live_feed_intensity", "60")),
         liveFeedEnabled: (await getSetting(env.DB, "live_feed_enabled", "1")) !== "0",
         liveFeedPaused: (await getSetting(env.DB, "live_feed_paused", "0")) === "1",
@@ -448,72 +432,6 @@ async function extTaskClaim(request, env, id, C) {
   await env.DB.prepare("INSERT INTO tasks_done (telegram_id, task_key, created_at) VALUES (?, ?, ?)").bind(id, key, now()).run();
   await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ? WHERE telegram_id = ?").bind(task.reward, id).run();
   return json(await state(env, id, C));
-}
-
-
-/* ---------- lucky wheel ---------- */
-async function wheelCreate(env, id, C) {
-  // paid spin: create payment code purpose wheel
-  const used = await env.DB.prepare("SELECT 1 FROM tasks_done WHERE telegram_id = ? AND task_key = 'wheel_free'").bind(id).first();
-  if (!used) return json({ error: "Use free spin first", free: true }, 400);
-  const old = await env.DB.prepare(
-    "SELECT id AS code FROM payments WHERE telegram_id = ? AND status = 'pending' AND purpose = 'wheel' ORDER BY created_at DESC LIMIT 1"
-  ).bind(id).first();
-  if (old) return json({ needPay: true, code: old.code, feeNano: C.wheelFeeNano });
-  const code = "wh" + [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(16).padStart(2, "0")).join("");
-  await env.DB.prepare(
-    "INSERT INTO payments (id, telegram_id, asset, amount, recipient, purpose, created_at) VALUES (?, ?, 'TON', ?, ?, 'wheel', ?)"
-  ).bind(code, id, C.wheelFeeNano, env.PAY_ADDRESS, now()).run();
-  return json({ needPay: true, code, feeNano: C.wheelFeeNano });
-}
-
-async function wheelSpin(request, env, id, C) {
-  const b = await safeJson(request) || {};
-  const mode = String(b.mode || "free"); // free | paid
-  const slots = 8;
-  const index = Math.floor(Math.random() * slots);
-  if (mode === "free") {
-    const used = await env.DB.prepare("SELECT 1 FROM tasks_done WHERE telegram_id = ? AND task_key = 'wheel_free'").bind(id).first();
-    if (used) return json({ error: "Free spin already used" }, 409);
-    await env.DB.prepare("INSERT INTO tasks_done (telegram_id, task_key, created_at) VALUES (?, 'wheel_free', ?)").bind(id, now()).run();
-    // no prize credit yet — slots empty
-    return json({ ok: true, free: true, index, prize: null, ...(await state(env, id, C)) });
-  }
-  // paid: must have a done payment for wheel not yet consumed
-  const pay = await env.DB.prepare(
-    "SELECT id FROM payments WHERE telegram_id = ? AND purpose = 'wheel' AND status = 'done' AND transaction_hash IS NOT NULL ORDER BY confirmed_at DESC LIMIT 1"
-  ).bind(id).first();
-  if (!pay) return json({ error: "Pay 0.1 TON first" }, 402);
-  // mark consumed by renaming purpose
-  const claim = await env.DB.prepare(
-    "UPDATE payments SET purpose = 'wheel_used' WHERE id = ? AND purpose = 'wheel'"
-  ).bind(pay.id).run();
-  if (!claim.meta.changes) return json({ error: "Payment already used" }, 409);
-  await env.DB.prepare(
-    "INSERT INTO tasks_done (telegram_id, task_key, created_at) VALUES (?, ?, ?)"
-  ).bind(id, "wheel_paid_" + pay.id, now()).run();
-  return json({ ok: true, free: false, index, prize: null, ...(await state(env, id, C)) });
-}
-
-async function wheelVerify(env, id, C) {
-  const u = await getUser(env.DB, id);
-  const pend = await env.DB.prepare(
-    "SELECT id AS code, created_at FROM payments WHERE telegram_id = ? AND status = 'pending' AND purpose = 'wheel' ORDER BY created_at DESC"
-  ).bind(id).all();
-  const rows = pend.results || [];
-  if (!rows.length) return json({ ok: false, error: "No pending wheel payment" }, 404);
-  for (const row of rows) {
-    const hash = await findPayment(env, row.code, row.created_at, { ...C, payNano: C.wheelFeeNano }, u.wallet_address);
-    if (!hash) continue;
-    const taken = await env.DB.prepare("SELECT id FROM payments WHERE transaction_hash = ?").bind(hash).first();
-    if (taken) continue;
-    const claim = await env.DB.prepare(
-      "UPDATE payments SET status = 'done', transaction_hash = ?, confirmed_at = ? WHERE id = ? AND status = 'pending'"
-    ).bind(hash, now(), row.code).run();
-    if (!claim.meta.changes) continue;
-    return json({ ok: true, paid: true, ...(await state(env, id, C)) });
-  }
-  return json({ ok: false, error: "Payment not found yet" }, 404);
 }
 
 /* ---------- withdraw (stored as a pending request for manual payout) ---------- */
@@ -991,7 +909,7 @@ async function handleAdmin(request, env, url) {
   if (p === "/api/admin/maintenance" && m === "GET") {
     return json({
       enabled: (await getSetting(env.DB, "maintenance", "0")) === "1",
-      message: await getSetting(env.DB, "maintenance_msg", "ربات در حال بروزرسانی است. کمی بعد دوباره تلاش کنید.")
+      message: await getSetting(env.DB, "maintenance_msg", "The bot is being updated. Please try again shortly.")
     });
   }
   if (p === "/api/admin/maintenance" && m === "POST") {
@@ -1005,7 +923,7 @@ async function handleAdmin(request, env, url) {
     return json({
       ok: true,
       enabled: (await getSetting(env.DB, "maintenance", "0")) === "1",
-      message: await getSetting(env.DB, "maintenance_msg", "ربات در حال بروزرسانی است. کمی بعد دوباره تلاش کنید.")
+      message: await getSetting(env.DB, "maintenance_msg", "The bot is being updated. Please try again shortly.")
     });
   }
   if (p === "/api/admin/broadcast" && m === "POST") {
@@ -1101,4 +1019,14 @@ async function walletVerify(request, env, id, C) {
   const bonus = await holderBonus(env, { wallet_verified: 1, wallet_address: address });
   await env.DB.prepare("UPDATE users SET holder_bonus = ? WHERE telegram_id = ?").bind(bonus || 0, id).run();
   return json(await state(env, id, C));
+}
+
+/* ---------- one free wheel spin per user ---------- */
+const WHEEL = [300, 600, 50, 150]; // equal chance, same order as drawn in the page
+async function wheelSpin(env, id, C) {
+  const index = crypto.getRandomValues(new Uint32Array(1))[0] % WHEEL.length;
+  const ins = await env.DB.prepare("INSERT OR IGNORE INTO tasks_done (telegram_id, task_key, created_at) VALUES (?, 'wheel_free', ?)").bind(id, now()).run();
+  if (!ins.meta.changes) return json({ error: "Free spin already used" }, 409);
+  await env.DB.prepare("UPDATE users SET balance_pirate = balance_pirate + ? WHERE telegram_id = ?").bind(WHEEL[index], id).run();
+  return json({ index, prize: WHEEL[index] });
 }
