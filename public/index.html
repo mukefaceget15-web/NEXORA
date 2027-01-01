@@ -996,12 +996,6 @@ body div[style*="position: absolute"][class*="ton"] {
 #v-profile .steps b{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:#e8b447;color:#231503}
 #v-profile .link{display:flex;gap:8px;margin-bottom:12px}
 #v-profile .link input{flex:1;min-width:0;padding:11px;border-radius:12px;border:1px dashed #e8b44766;background:#0006;color:inherit}
-.wheelbox{text-align:center}
-.wheel{position:relative;width:230px;height:230px;margin:16px auto}
-.wheel i{position:absolute;z-index:2;top:-8px;left:50%;margin-left:-11px;border:11px solid transparent;border-top:20px solid #f6ecd2}
-#whl{width:100%;height:100%;border-radius:50%;border:7px solid #e8b447;box-shadow:0 0 26px #e8b44755;background:conic-gradient(#7a5213 0 90deg,#a8322a 0 180deg,#12404d 0 270deg,#23775a 0);transition:transform 4.5s cubic-bezier(.15,.8,.1,1)}
-#whl span{position:absolute;inset:0;display:flex;justify-content:center;padding-top:28px;font:800 22px var(--bf);color:#fff;transform:rotate(45deg)}
-#whl span:nth-child(2){transform:rotate(135deg)}#whl span:nth-child(3){transform:rotate(225deg)}#whl span:nth-child(4){transform:rotate(315deg)}
 </style>
 </head>
 <body>
@@ -1156,12 +1150,6 @@ body div[style*="position: absolute"][class*="ton"] {
 
   <!-- TASKS -->
   <section class="view" id="v-tasks">
-    <div class="card wheelbox">
-      <h2>Lucky wheel</h2>
-      <div class="wheel"><i></i><div id="whl"><span>300</span><span>600</span><span>50</span><span>150</span></div></div>
-      <button class="btn" id="spinBtn">SPIN FOR FREE</button>
-      <p class="mu tiny" style="margin-top:8px">One free spin per account. Each prize has an equal chance.</p>
-    </div>
     <div class="card info">ℹ️ Complete tasks to earn free PIRATE. Join the channel first, then tap the button to get your reward.</div>
     <div class="card hero" style="background:linear-gradient(145deg,#1a1508,#0e0e0e);border-color:#3d3018">
       <div class="mark">
@@ -1634,24 +1622,6 @@ async function activate() {
   }
 }
 $('#actBtn').onclick = activate;
-let spinning = false;
-$('#spinBtn').onclick = async () => {
-  if (spinning) return;
-  spinning = true;
-  $('#spinBtn').disabled = true;
-  try {
-    const r = await api('/api/wheel', {});
-    $('#whl').style.transform = `rotate(${1800 - (45 + r.index * 90)}deg)`;
-    await sleep(4700);
-    await run(() => api('/api/me'), `You won ${r.prize} PIRATE`);
-  } catch (e) { toast(e.message); }
-  spinning = false;
-};
-setInterval(() => {
-  if (!D || spinning) return;
-  $('#spinBtn').disabled = D.wheelUsed;
-  $('#spinBtn').textContent = D.wheelUsed ? 'FREE SPIN USED' : 'SPIN FOR FREE';
-}, 500);
 async function askProof() {
   if (!tc || !tg || !tg.initData) return;
   tc.setConnectRequestParameters({ state: 'loading' });
